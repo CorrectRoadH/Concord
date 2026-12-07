@@ -1,60 +1,50 @@
 # Concord
 
-**守住 AI 时代 SDLC 的意图层：人审阅 Spec，Agent 按 Spec 实现，各层专业工具分工证明与护栏。**
+**以 Spec 驱动开发：人审阅意图，coding agent 负责实现与举证，每个真实问题交给最趁手的工具。**
 
 [English](README.md) · 简体中文
 
-Concord 是面向开发者和 coding agent 的本地 Spec 驱动开发（SDD）工具，提供 CLI 与 Web 工作台。它把可读的 Spec、术语表、项目品味和源码双向映射全部保存为 Git 中的普通文件，不依赖云服务、账号或模型 API。
+Concord 是面向开发者和 coding agent 的本地 Spec 驱动开发（SDD）工具，提供 CLI 与 Web 工作台。它把可读的 Spec、术语表、项目品味和源码双向映射保存为 Git 中的普通文件，不需要云服务、账号或模型 API。
 
-Concord 不试图取代你的测试框架、Linter 或 Agent 编排器，而是守住其它工具通常不覆盖的一层：**让产品意图读得懂、跨会话不漂移，并与代码和测试保持清晰映射**。
+用 coding agent 做软件时，真正卡住我们的是一系列具体问题。Concord 专注解决“意图可读、术语一致、代码与测试可追踪”，并与专精的验证、Lint、并行执行和评测工具组合使用。
 
-![Concord AI 时代 SDLC 五层工具组合](docs/assets/concord-sdlc.zh-CN.svg)
+![用 Coding Agent 造软件遇到的问题、解决方式与工具组合](docs/assets/concord-sdlc.zh-CN.svg)
 
-## 解决什么问题
+## 我们遇到了什么问题，用什么方式与工具解决
 
-Coding agent 把写代码的成本大幅压低后，研发真正的瓶颈转移到了**人类审阅带宽**和**多 Agent 跨会话协作时的意图漂移**：
+Coding agent 把写代码的速度拉高之后，实际反复撞上的主要是这六个问题：
 
-- **Spec 没人读得懂，审阅流于形式。** 满篇字段和边界清单的文档没人愿意细看，很快腐烂。Concord 要求 Feature 像上手教程一样写，Use Case 逐步展示操作与输出，行为页与 `architecture.md` 分离，并在 Web 工作台循环播放 `p5` 动画说明复杂过程。
-- **AI 随意换词，每次会话推翻旧决定。** 新对话经常把同一概念换个叫法或改写既定取舍。Concord 用 `concepts.md` 锁定一词一义，用 `writing.md` 约束清晰表达，用 `taste.md` 沉淀跨功能品味，把过程与历史留在 `memory/`，让 `docs/` 始终只声明系统现在必须怎样。
-- **AI 堆出大量脱离业务意图的测试。** Agent 容易按函数和分支狂补单测，却说不清哪条用户旅程被守护。Concord 让代码和测试用源码标记指向 Use Case（`@concord-implements`、`@use-case`），自动推导反向映射与关系缺口。
-- **结构对齐不等于行为正确。** `concord check` 通过只说明文档、术语和声明关系完整，不能替代真实功能验证，也拦不住满篇 mock 或固定等待的脆弱测试。因此 Concord 天生面向与专业验证和 Lint 工具正交组合。
-
-## 在完整 SDLC 中的工具组合
-
-可以把 AI 时代的开发流程拆成五个正交层次。Concord 负责最顶层的意图与领域语言，其余各层按需组合各自最强的专业工具：
-
-| 层次 | 回答的核心问题 | 推荐工具与做法 |
+| 遇到的问题 | 解决方式 | 使用的工具 |
 | --- | --- | --- |
-| **1. 意图与领域语言层** | 系统现在要做什么？词怎么叫？人怎么高效审阅？ | **Concord**（Feature、Use Case、`concepts.md`、`taste.md`、`writing.md`、双向追踪与带 `p5` 的 Web 工作台）+ 写前访谈对齐（如 `grill-me`）+ 高密度变更简报（`ketchup`） |
-| **2. 可执行验证层** | 真实实现是否遵守承诺？边界和并发会不会破？ | 常规路径与交互：**Vitest**、**Playwright**；复杂状态机、缓存、解析器或增量逻辑：**TanStack Oracles**（独立参考模型 + `oracle-gaps` 变异缺口核查）；并发协议与不变量：**TLA+ / TLC**；公开接口：**OpenAPI** 与强类型 |
-| **3. 结构化硬护栏层（Lint 与类型）** | 怎样用毫秒级机械检查挡住假测试、漂移和重复犯错？ | Spec 与术语 Lint（`concord check`）、各语言主力 Linter、测试反作弊 Lint（**Landmines**、`@tanstack/eslint-plugin-oracles` 与 `noInlineConfig`）、跨语言自定义 AST 规则（**ast-grep**）与类型检查 |
-| **4. 编排执行与工程纪律层** | 怎样让多个 Agent 安全并行、远端跑重测试并实证评审？ | 多 Agent 终端调度（**herdr**）、远端隔离沙箱（**Crabbox**、**instabox**）、工作流 skill，以及实证工程思路（如 **pstack** 的 `arena` 竞争原型、`interrogate` 实证对抗评审、`blast-radius` 与反冗余清理） |
-| **5. 度量与经验演进层** | 换模型、改 skill 或流程后有没有变好？同类错怎么根治？ | **NiceEval** 做可复现基准对比，仓库 `memory/` 沉淀测量结论与根因，并用复盘纠偏闭环（如 `pstack correct`、`benchmark-checklist`）把反复出现的教训沉到类型与 Lint |
+| **1. Spec 没人看懂，改需求找不到代码** | 把 Feature 写成上手教程，Use Case 逐步列出动作与输出，复杂过程配 `p5` 动画。行为页与 `architecture.md` 分离，从源码和测试标记推导反向映射与缺失项。 | **Concord**、Web 工作台（`p5`）、`concord trace`、`@concord-implements`、`@use-case` |
+| **2. AI 随意换词，每次会话推翻旧决定** | 用 `concepts.md` 锁定一词一义，用 `writing.md` 拦截含糊词，用 `taste.md` 沉淀跨功能品味，过程留在 `memory/`。动笔前先访谈对齐，审阅时看高密度变更摘要。 | **Concord**、`concord check`、`grill-me`、`ketchup` |
+| **3. 测试全绿，边界与并发依然出错** | 常规路径跑单测和浏览器测试。复杂状态机、缓存或解析器用独立参考模型对比真实实现并核查变异缺口；并发协议先做形式化模型检查。 | **Vitest**、**Playwright**、**TanStack Oracles**（`oracle-gaps`）、**TLA+ / TLC**、**OpenAPI** |
+| **4. AI 写假绿测试，同类低级错反复犯** | 不再把注意事项越写越长地堆进 `AGENTS.md`，而是按 **架构与类型 > Lint > 测试 > Skill > 文档** 压成毫秒级机械检查，并堵死行内禁用后门。 | **Oxlint** + **Landmines**、`@tanstack/eslint-plugin-oracles`（`noInlineConfig`）、**`golangci-lint`**、**`clippy`**、**`ruff`**、**`ast-grep`** |
+| **5. 多 Agent 并行互踩、产出补丁与套话** | 统一调度多 Agent 并把重测试挪到远端沙箱；遇到设计分歧先并发跑多路原型实测；diff 审查只保留跑得出来的真实反例，同时清理冗余注释与旧兼容分支。 | **herdr**、**Crabbox**、**instabox**、**pstack**（`arena`、`interrogate`、`blast-radius`、`no-comments`） |
+| **6. 换模型或改流程后，分不清真假好坏** | 用固定任务集做可复现对比评测，核查性能基准真伪，在 `memory/` 留实测结论，并把高频纠偏反哺回 Lint、类型或 Spec。 | **NiceEval**、`memory/`、`pstack correct`、`benchmark-checklist` |
 
-### 多语言 Lint 硬护栏
+### 多语言项目怎么配 Lint 挡住反复犯错
 
-只写在 `AGENTS.md` 里的文字约束，在上下文变长后很容易被遗忘或绕过。当你第二次纠正 Agent 的同类错误时，应按优先级把教训压成机械检查：**架构与类型 > Lint 与静态检查 > CI 与测试 > Skill 与提示词 > 文档**。
+只写在文档里的约束在上下文变长后总会被忘掉。快到每次编辑都能跑的机械 Lint，才是防止 Agent 反复踩同一个坑的有效办法。
 
-Oxlint 覆盖 JS/TS 生态（`.js`、`.ts`、`.jsx`、`.tsx` 及 `.vue`/`.svelte`/`.astro` 的 `<script>` 块）。多语言仓库按“各语言原生快 Linter + 跨语言自定义 AST 规则”组合最稳妥：
+Oxlint 覆盖 JS/TS 生态（`.js`、`.ts`、`.jsx`、`.tsx` 与 `.vue`/`.svelte`/`.astro` 的 `<script>` 块）。多语言仓库按“各语言原生快 Linter + 跨语言 AST 规则”组合最省心：
 
-| 范围 | 推荐工具 | 针对 Coding Agent 最有用的硬护栏 |
+| 语言 / 范围 | 工具 | 挡住什么问题 |
 | --- | --- | --- |
-| **JS / TS** | **Oxlint**（+ **Landmines**） | 毫秒级执行；通过兼容 ESLint 的 `jsPlugins` 拦截条件断言、固定等待、测试替身滥用和超大模块；需要配置级 `noInlineConfig` 时可对 `*.oracle.ts` 局部补一层 ESLint |
-| **Go** | **`golangci-lint`** | `errcheck`、`staticcheck`、`bodyclose`、`exhaustive`、`depguard`（锁包依赖边界）与 `forbidigo`（禁危险调用，例如测试里禁 `time.Sleep`） |
-| **Rust** | **`clippy`**（`-D warnings`） | 显式禁止 `unwrap_used`、`expect_used`、`panic` 和 `todo`，防止 Agent 偷懒留崩溃路径 |
-| **Python** | **`ruff`** + 类型检查 | Rust 实现、毫秒级覆盖 flake8、bugbear、bandit 与 import 规范，搭配 `pyright` 或 `ty` |
-| **跨语言自定义规则** | **`ast-grep`（`sg`）** | 基于 tree-sitter 的多语言 AST 规则，声明式 YAML 自带 `sg test` 用例，适合 Agent 自己在 TS、Go、Rust、Python、SQL、YAML 上沉淀项目专属护栏 |
-| **Spec 与文档** | **`concord check`** | 语言无关，统一检查文档结构、术语旧写法、写作规则与源码关联 |
+| **JS / TS** | **Oxlint**（+ **Landmines**） | 拦截条件断言、固定等待、测试替身滥用和超大模块；需要配置级 `noInlineConfig` 时可对 `*.oracle.ts` 局部补一层 ESLint |
+| **Go** | **`golangci-lint`** | 防吞错（`errcheck`）、防资源泄漏（`bodyclose`）、锁包依赖边界（`depguard`）和禁危险调用，例如测试里禁 `time.Sleep`（`forbidigo`） |
+| **Rust** | **`clippy`**（`-D warnings`） | 显式禁止 `unwrap_used`、`expect_used`、`panic` 和 `todo`，防止 Agent 偷懒留崩溃点 |
+| **Python** | **`ruff`** + `pyright` / `ty` | Rust 实现、毫秒级覆盖常见缺陷、安全风险、import 规范与静态类型 |
+| **跨语言自定义规则** | **`ast-grep`（`sg`）** | 用简洁 YAML 写项目专属 AST 规则并自带 `sg test`，覆盖 TS、Go、Rust、Python、SQL 和 YAML |
+| **Spec 与文档** | **`concord check`** | 语言无关，统一检查术语旧写法、写作规则、断链与源码关联 |
 
-### 按风险分级渐进启用
+### 按遇到的问题逐级加工具
 
-不要让维护流程的成本盖过业务本身。按项目阶段和模块风险逐级叠加即可：
+不要让维护流程的成本盖过业务本身，只为真实痛点引入对应工具：
 
-| 级别 | 适用范围 | 建议启用的组合 |
-| --- | --- | --- |
-| **L1 探索原型期** | 方向未定的新想法与验证原型 | 轻量访谈对齐（或竞争原型对比）+ 最小可运行测试 + 基础类型与语言 Lint |
-| **L2 常规演进期** | 持续迭代的应用与服务主体（约 80% 常规代码） | **Concord** 核心（Feature / Use Case、`concepts.md`、`taste.md`、`concord check`）+ Vitest/Playwright + Landmines / 原生 Lint / `ast-grep` + 并行 Agent 工作流 |
-| **L3 高风险核心域** | 约 10%–20% 关键核心模块（账本、结算、并发协调、存储同步引擎、解析器） | 在 L2 基础上叠加 **TanStack Oracles**（`oracle-gaps`）检验复杂实现、用 **TLA+** 验证并发不变量，并配合实证对抗评审（`interrogate` / `blast-radius`） |
+- **探索原型期**：轻量访谈对齐（或并发原型实测）+ 最小可运行测试 + 基础类型与语言 Lint。
+- **常规演进期（约 80% 业务代码）**：加上 **Concord**（Feature、Use Case、`concepts.md`、`taste.md`、`concord check`）、Vitest / Playwright、**Landmines** / 原生 Lint / **`ast-grep`**，以及并行执行工具。
+- **高风险核心域（约 10%–20%：账本、结算、并发协调、存储同步引擎、解析器）**：叠加 **TanStack Oracles**（`oracle-gaps`）、**TLA+** 并发模型检查，以及只认实证的对抗审查（`interrogate`、`blast-radius`）。
 
 ## 开发流程：Spec 先于实现
 
@@ -189,4 +179,4 @@ concord --skill memory
 | 将 GitHub、Linear 反馈与本地 Issue 一起查看 | [反馈命令](docs/feature/feedback/cli.md) |
 | 浏览全部产品 Spec 或参与开发 | [文档目录](docs/README.md) · [工程指南](docs/engineering/self-hosting/README.md) |
 
-链接中的详细指引与 Spec 以中文为主。中英文两份 README 提供对应的定位介绍、工具组合说明与入门流程。
+链接中的详细指引与 Spec 以中文为主。中英文两份 README 覆盖对应的问题拆解、工具组合与入门流程。

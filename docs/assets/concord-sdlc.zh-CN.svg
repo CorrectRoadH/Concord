@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 710" width="1120" height="710" role="img" aria-labelledby="title desc">
-  <title id="title">Concord AI 时代 SDLC 五层工具组合</title>
-  <desc id="desc">展示 Concord 作为意图与领域语言层，与可执行验证、多语言 Lint 硬护栏、Agent 编排执行纪律以及度量演进层组成的五层正交 SDLC 架构。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 726" width="1160" height="726" role="img" aria-labelledby="title desc">
+  <title id="title">用 Coding Agent 造软件遇到的问题、解决方式与工具组合</title>
+  <desc id="desc">展示用 coding agent 协作开发时遇到的六个真实问题，以及我们各自采用的解决方式与配套工具组合。</desc>
 
   <defs>
     <linearGradient id="bg-grad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -9,240 +9,263 @@
       <stop offset="100%" stop-color="#0A0F19" />
     </linearGradient>
 
-    <radialGradient id="concord-glow" cx="22%" cy="22%" r="48%">
-      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.18" />
+    <radialGradient id="concord-glow" cx="25%" cy="22%" r="45%">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.16" />
       <stop offset="100%" stop-color="#6366F1" stop-opacity="0" />
     </radialGradient>
 
-    <linearGradient id="l1-fill" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#191F38" />
-      <stop offset="100%" stop-color="#12182B" />
+    <linearGradient id="row-concord" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#19203A" />
+      <stop offset="100%" stop-color="#12182C" />
     </linearGradient>
 
-    <linearGradient id="card-fill" x1="0%" y1="0%" x2="100%" y2="0%">
+    <linearGradient id="row-std" x1="0%" y1="0%" x2="100%" y2="0%">
       <stop offset="0%" stop-color="#131A2A" />
       <stop offset="100%" stop-color="#101624" />
     </linearGradient>
 
     <pattern id="dot-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1" fill="#334155" fill-opacity="0.32" />
+      <circle cx="2" cy="2" r="1" fill="#334155" fill-opacity="0.3" />
     </pattern>
 
-    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#818CF8" />
-    </marker>
-    <marker id="arrow-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FBBF24" />
-    </marker>
-    <marker id="arrow-down" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
       <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#64748B" />
+    </marker>
+    <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#818CF8" />
     </marker>
 
     <style>
       .font-sans { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", "Segoe UI", sans-serif; }
       .font-mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; }
-      .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; fill: #818CF8; }
-      .hero-title { font-size: 22px; font-weight: 700; fill: #F8FAFC; }
+      .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 1px; fill: #818CF8; }
+      .hero-title { font-size: 21.5px; font-weight: 700; fill: #F8FAFC; }
       .hero-sub { font-size: 12px; fill: #94A3B8; }
-      .layer-num { font-size: 12px; font-weight: 700; }
-      .layer-title { font-size: 15.5px; font-weight: 700; fill: #F1F5F9; }
-      .layer-desc { font-size: 12px; fill: #94A3B8; }
+      .col-head { font-size: 11.5px; font-weight: 700; letter-spacing: 0.8px; fill: #64748B; }
+      .prob-title { font-size: 14px; font-weight: 700; fill: #F1F5F9; }
+      .prob-sub { font-size: 11.5px; fill: #94A3B8; }
+      .how-text { font-size: 12.5px; font-weight: 600; fill: #E2E8F0; }
+      .how-sub { font-size: 11.5px; fill: #94A3B8; }
       .pill-text { font-size: 11px; font-weight: 600; fill: #CBD5E1; }
-      .pill-text-primary { font-size: 11px; font-weight: 700; fill: #E0E7FF; }
-      .badge-text { font-size: 10.5px; font-weight: 700; }
-      .loop-title { font-size: 11.5px; font-weight: 700; }
-      .loop-sub { font-size: 10.5px; fill: #94A3B8; }
-      .footer-text { font-size: 11.5px; fill: #94A3B8; }
+      .pill-primary { font-size: 11px; font-weight: 700; fill: #EEF2FF; }
       .footer-strong { font-size: 11.5px; font-weight: 700; fill: #E2E8F0; }
+      .footer-text { font-size: 11.5px; fill: #94A3B8; }
     </style>
   </defs>
 
   <!-- Outer Frame -->
-  <rect x="1" y="1" width="1118" height="708" rx="20" fill="url(#bg-grad)" stroke="#232E45" stroke-width="1.5" />
-  <rect x="1" y="1" width="1118" height="708" rx="20" fill="url(#dot-grid)" />
-  <rect x="1" y="1" width="1118" height="708" rx="20" fill="url(#concord-glow)" />
+  <rect x="1" y="1" width="1158" height="724" rx="20" fill="url(#bg-grad)" stroke="#232E45" stroke-width="1.5" />
+  <rect x="1" y="1" width="1158" height="724" rx="20" fill="url(#dot-grid)" />
+  <rect x="1" y="1" width="1158" height="724" rx="20" fill="url(#concord-glow)" />
 
   <!-- Header -->
   <g class="font-sans">
-    <rect x="40" y="28" width="168" height="22" rx="11" fill="#1E1B4B" stroke="#4338CA" stroke-width="1" />
-    <text x="124" y="43" text-anchor="middle" class="eyebrow">AI 时代可组合 SDLC</text>
+    <rect x="38" y="26" width="218" height="22" rx="11" fill="#1E1B4B" stroke="#4338CA" stroke-width="1" />
+    <text x="147" y="41" text-anchor="middle" class="eyebrow">遇到的问题 → 解决方式 → 工具</text>
 
-    <text x="40" y="80" class="hero-title">Concord 守住意图层，各层专业工具分工验证与执行</text>
+    <text x="38" y="76" class="hero-title">用 Coding Agent 造软件会遇到什么问题，我们怎么解</text>
 
-    <rect x="786" y="34" width="294" height="32" rx="8" fill="#111827" stroke="#263248" stroke-width="1" />
-    <circle cx="804" cy="50" r="4" fill="#818CF8" />
-    <text x="816" y="54" class="hero-sub">Git 普通文件 · 按风险分级启用 (L1–L3)</text>
+    <rect x="836" y="30" width="286" height="30" rx="8" fill="#111827" stroke="#263248" stroke-width="1" />
+    <circle cx="854" cy="45" r="4" fill="#818CF8" />
+    <text x="866" y="49" class="hero-sub">Concord 管意图与映射 · 其余交给专精工具</text>
   </g>
 
-  <line x1="40" y1="98" x2="1080" y2="98" stroke="#1E293B" stroke-width="1" />
+  <line x1="38" y1="94" x2="1122" y2="94" stroke="#1E293B" stroke-width="1" />
 
-  <!-- ================= LAYER 1 ================= -->
+  <!-- Column Headers -->
   <g class="font-sans">
-    <rect x="40" y="116" width="792" height="94" rx="14" fill="url(#l1-fill)" stroke="#6366F1" stroke-width="1.5" />
-    <rect x="40" y="116" width="6" height="94" rx="3" fill="#818CF8" />
-
-    <rect x="60" y="131" width="30" height="22" rx="6" fill="#312E81" />
-    <text x="75" y="146" text-anchor="middle" class="font-mono layer-num" fill="#C7D2FE">01</text>
-
-    <text x="102" y="147" class="layer-title">意图与领域语言层</text>
-    <rect x="246" y="132" width="118" height="20" rx="10" fill="#4F46E5" />
-    <text x="305" y="146" text-anchor="middle" class="badge-text" fill="#EEF2FF">Concord 核心职责</text>
-
-    <text x="60" y="169" class="layer-desc">面向人类审阅的可读 Spec、一词一义术语表、项目品味，以及从源码推导的双向映射。</text>
-
-    <rect x="60" y="179" width="80" height="22" rx="6" fill="#4338CA" stroke="#818CF8" stroke-width="1" />
-    <text x="100" y="194" text-anchor="middle" class="font-mono pill-text-primary">Concord</text>
-
-    <rect x="148" y="179" width="144" height="22" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1" />
-    <text x="220" y="194" text-anchor="middle" class="font-mono pill-text">Feature / Use Case</text>
-
-    <rect x="300" y="179" width="152" height="22" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1" />
-    <text x="376" y="194" text-anchor="middle" class="font-mono pill-text">concepts / taste.md</text>
-
-    <rect x="460" y="179" width="126" height="22" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1" />
-    <text x="523" y="194" text-anchor="middle" class="font-mono pill-text">Web 工作台 + p5</text>
-
-    <rect x="594" y="179" width="146" height="22" rx="6" fill="#1E293B" stroke="#334155" stroke-width="1" />
-    <text x="667" y="194" text-anchor="middle" class="font-mono pill-text">grill-me / ketchup</text>
+    <text x="58" y="116" class="col-head">遇到的问题</text>
+    <text x="412" y="116" class="col-head">解决方式</text>
+    <text x="794" y="116" class="col-head">使用的工具</text>
   </g>
 
-  <line x1="436" y1="210" x2="436" y2="226" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-down)" />
-
-  <!-- ================= LAYER 2 ================= -->
+  <!-- ================= ROW 1 ================= -->
   <g class="font-sans">
-    <rect x="40" y="230" width="792" height="90" rx="14" fill="url(#card-fill)" stroke="#243248" stroke-width="1.2" />
-    <rect x="40" y="230" width="6" height="90" rx="3" fill="#22D3EE" />
+    <rect x="38" y="128" width="1084" height="80" rx="13" fill="url(#row-concord)" stroke="#6366F1" stroke-width="1.4" />
+    <rect x="38" y="128" width="6" height="80" rx="3" fill="#818CF8" />
 
-    <rect x="60" y="244" width="30" height="22" rx="6" fill="#083344" />
-    <text x="75" y="259" text-anchor="middle" class="font-mono layer-num" fill="#67E8F9">02</text>
+    <text x="58" y="158" class="prob-title">Spec 没人看懂，改需求找不到代码</text>
+    <text x="58" y="179" class="prob-sub">满篇字段清单没人认真审，需求变化时也说不清</text>
+    <text x="58" y="195" class="prob-sub">受影响的实现和对应测试散落在哪里。</text>
 
-    <text x="102" y="260" class="layer-title">可执行验证层</text>
-    <text x="60" y="281" class="layer-desc">用真实运行证明行为成立：常规旅程测试、独立参考模型、变异缺口分析与并发不变量检查。</text>
+    <line x1="378" y1="168" x2="398" y2="168" stroke="#818CF8" stroke-width="1.6" marker-end="url(#arrow-indigo)" />
 
-    <rect x="60" y="290" width="148" height="22" rx="6" fill="#162235" stroke="#1E3A5F" stroke-width="1" />
-    <text x="134" y="305" text-anchor="middle" class="font-mono pill-text">Vitest / Playwright</text>
+    <text x="412" y="158" class="how-text">教程化 Feature / Use Case + 源码双向映射</text>
+    <text x="412" y="179" class="how-sub">行为页与架构页分离，复杂过程配 p5 动画演示；</text>
+    <text x="412" y="195" class="how-sub">从源码与测试标记自动推导反向关系与缺失项。</text>
 
-    <rect x="216" y="290" width="136" height="22" rx="6" fill="#162235" stroke="#1E3A5F" stroke-width="1" />
-    <text x="284" y="305" text-anchor="middle" class="font-mono pill-text">TanStack Oracles</text>
+    <line x1="760" y1="168" x2="780" y2="168" stroke="#818CF8" stroke-width="1.6" marker-end="url(#arrow-indigo)" />
 
-    <rect x="360" y="290" width="102" height="22" rx="6" fill="#162235" stroke="#1E3A5F" stroke-width="1" />
-    <text x="411" y="305" text-anchor="middle" class="font-mono pill-text">oracle-gaps</text>
+    <rect x="794" y="143" width="84" height="23" rx="6" fill="#4F46E5" stroke="#818CF8" stroke-width="1" />
+    <text x="836" y="158.5" text-anchor="middle" class="font-mono pill-primary">Concord</text>
 
-    <rect x="470" y="290" width="98" height="22" rx="6" fill="#162235" stroke="#1E3A5F" stroke-width="1" />
-    <text x="519" y="305" text-anchor="middle" class="font-mono pill-text">TLA+ / TLC</text>
+    <rect x="886" y="143" width="122" height="23" rx="6" fill="#1E293B" stroke="#3B4963" stroke-width="1" />
+    <text x="947" y="158.5" text-anchor="middle" class="font-mono pill-text">Web 工作台 + p5</text>
 
-    <rect x="576" y="290" width="130" height="22" rx="6" fill="#162235" stroke="#1E3A5F" stroke-width="1" />
-    <text x="641" y="305" text-anchor="middle" class="font-mono pill-text">OpenAPI / 强类型</text>
+    <rect x="794" y="172" width="122" height="23" rx="6" fill="#1E293B" stroke="#3B4963" stroke-width="1" />
+    <text x="855" y="187.5" text-anchor="middle" class="font-mono pill-text">concord trace</text>
+
+    <rect x="924" y="172" width="154" height="23" rx="6" fill="#1E293B" stroke="#3B4963" stroke-width="1" />
+    <text x="1001" y="187.5" text-anchor="middle" class="font-mono pill-text">@concord-implements</text>
   </g>
 
-  <line x1="436" y1="320" x2="436" y2="336" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-down)" />
-
-  <!-- ================= LAYER 3 ================= -->
+  <!-- ================= ROW 2 ================= -->
   <g class="font-sans">
-    <rect x="40" y="340" width="792" height="90" rx="14" fill="url(#card-fill)" stroke="#243248" stroke-width="1.2" />
-    <rect x="40" y="340" width="6" height="90" rx="3" fill="#FBBF24" />
+    <rect x="38" y="218" width="1084" height="80" rx="13" fill="url(#row-concord)" stroke="#5258B8" stroke-width="1.3" />
+    <rect x="38" y="218" width="6" height="80" rx="3" fill="#818CF8" />
 
-    <rect x="60" y="354" width="30" height="22" rx="6" fill="#451A03" />
-    <text x="75" y="369" text-anchor="middle" class="font-mono layer-num" fill="#FDE68A">03</text>
+    <text x="58" y="248" class="prob-title">AI 随意换词，每次会话推翻旧决定</text>
+    <text x="58" y="269" class="prob-sub">新会话常常把同一概念改名、混用中英文写法，</text>
+    <text x="58" y="285" class="prob-sub">或者在不知情时推翻已经定下的取舍。</text>
 
-    <text x="102" y="370" class="layer-title">结构化硬护栏层（多语言 Lint 与类型）</text>
-    <text x="60" y="391" class="layer-desc">毫秒级机械检查：拦截假测试、术语漂移与架构腐化，并堵死行内禁用后门。</text>
+    <line x1="378" y1="258" x2="398" y2="258" stroke="#818CF8" stroke-width="1.6" marker-end="url(#arrow-indigo)" />
 
-    <rect x="60" y="400" width="112" height="22" rx="6" fill="#1E2433" stroke="#3D3624" stroke-width="1" />
-    <text x="116" y="415" text-anchor="middle" class="font-mono pill-text">concord check</text>
+    <text x="412" y="248" class="how-text">一词一义术语表、项目品味与写前对齐</text>
+    <text x="412" y="269" class="how-sub">自动拦截旧写法与含糊词，历史过程留在 memory；</text>
+    <text x="412" y="285" class="how-sub">动笔前先追问清边界，审阅时只看高密度变更摘要。</text>
 
-    <rect x="180" y="400" width="144" height="22" rx="6" fill="#1E2433" stroke="#3D3624" stroke-width="1" />
-    <text x="252" y="415" text-anchor="middle" class="font-mono pill-text">Oxlint + Landmines</text>
+    <line x1="760" y1="258" x2="780" y2="258" stroke="#818CF8" stroke-width="1.6" marker-end="url(#arrow-indigo)" />
 
-    <rect x="332" y="400" width="206" height="22" rx="6" fill="#1E2433" stroke="#3D3624" stroke-width="1" />
-    <text x="435" y="415" text-anchor="middle" class="font-mono pill-text">golangci-lint / clippy / ruff</text>
+    <rect x="794" y="233" width="84" height="23" rx="6" fill="#4F46E5" stroke="#818CF8" stroke-width="1" />
+    <text x="836" y="248.5" text-anchor="middle" class="font-mono pill-primary">Concord</text>
 
-    <rect x="546" y="400" width="146" height="22" rx="6" fill="#1E2433" stroke="#3D3624" stroke-width="1" />
-    <text x="619" y="415" text-anchor="middle" class="font-mono pill-text">ast-grep 自定义规则</text>
+    <rect x="886" y="233" width="144" height="23" rx="6" fill="#1E293B" stroke="#3B4963" stroke-width="1" />
+    <text x="958" y="248.5" text-anchor="middle" class="font-mono pill-text">concepts / taste.md</text>
 
-    <rect x="700" y="400" width="116" height="22" rx="6" fill="#1E2433" stroke="#3D3624" stroke-width="1" />
-    <text x="758" y="415" text-anchor="middle" class="font-mono pill-text">noInlineConfig</text>
+    <rect x="794" y="262" width="118" height="23" rx="6" fill="#1E293B" stroke="#3B4963" stroke-width="1" />
+    <text x="853" y="277.5" text-anchor="middle" class="font-mono pill-text">concord check</text>
+
+    <rect x="920" y="262" width="146" height="23" rx="6" fill="#1E293B" stroke="#3B4963" stroke-width="1" />
+    <text x="993" y="277.5" text-anchor="middle" class="font-mono pill-text">grill-me / ketchup</text>
   </g>
 
-  <line x1="436" y1="430" x2="436" y2="446" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-down)" />
-
-  <!-- ================= LAYER 4 ================= -->
+  <!-- ================= ROW 3 ================= -->
   <g class="font-sans">
-    <rect x="40" y="450" width="792" height="90" rx="14" fill="url(#card-fill)" stroke="#243248" stroke-width="1.2" />
-    <rect x="40" y="450" width="6" height="90" rx="3" fill="#34D399" />
+    <rect x="38" y="308" width="1084" height="80" rx="13" fill="url(#row-std)" stroke="#243248" stroke-width="1.2" />
+    <rect x="38" y="308" width="6" height="80" rx="3" fill="#22D3EE" />
 
-    <rect x="60" y="464" width="30" height="22" rx="6" fill="#064E3B" />
-    <text x="75" y="479" text-anchor="middle" class="font-mono layer-num" fill="#A7F3D0">04</text>
+    <text x="58" y="338" class="prob-title">测试全绿，边界与并发依然出错</text>
+    <text x="58" y="359" class="prob-sub">手写示例测试只覆盖快乐路径，状态机、缓存、</text>
+    <text x="58" y="375" class="prob-sub">解析器或并发交错漏掉关键缺陷且测试察觉不到。</text>
 
-    <text x="102" y="480" class="layer-title">编排执行与工程纪律层</text>
-    <text x="60" y="501" class="layer-desc">多 Agent 并行推进、远端隔离跑重测试，结合实证竞争原型与多模型对抗评审。</text>
+    <line x1="378" y1="348" x2="398" y2="348" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)" />
 
-    <rect x="60" y="510" width="66" height="22" rx="6" fill="#14262B" stroke="#1E463F" stroke-width="1" />
-    <text x="93" y="525" text-anchor="middle" class="font-mono pill-text">herdr</text>
+    <text x="412" y="338" class="how-text">独立参考模型 + 变异缺口自证 + 形式化检查</text>
+    <text x="412" y="359" class="how-sub">常规路径跑单测与浏览器测试；核心逻辑用随机历史</text>
+    <text x="412" y="375" class="how-sub">对比简单模型并查变异缺口，并发协议先做模型检查。</text>
 
-    <rect x="134" y="510" width="146" height="22" rx="6" fill="#14262B" stroke="#1E463F" stroke-width="1" />
-    <text x="207" y="525" text-anchor="middle" class="font-mono pill-text">Crabbox / instabox</text>
+    <line x1="760" y1="348" x2="780" y2="348" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)" />
 
-    <rect x="288" y="510" width="222" height="22" rx="6" fill="#14262B" stroke="#1E463F" stroke-width="1" />
-    <text x="399" y="525" text-anchor="middle" class="font-mono pill-text">pstack (arena / interrogate)</text>
+    <rect x="794" y="323" width="146" height="23" rx="6" fill="#152336" stroke="#1E3A5F" stroke-width="1" />
+    <text x="867" y="338.5" text-anchor="middle" class="font-mono pill-text">Vitest / Playwright</text>
 
-    <rect x="518" y="510" width="110" height="22" rx="6" fill="#14262B" stroke="#1E463F" stroke-width="1" />
-    <text x="573" y="525" text-anchor="middle" class="font-mono pill-text">blast-radius</text>
+    <rect x="948" y="323" width="136" height="23" rx="6" fill="#152336" stroke="#1E3A5F" stroke-width="1" />
+    <text x="1016" y="338.5" text-anchor="middle" class="font-mono pill-text">TanStack Oracles</text>
 
-    <rect x="636" y="510" width="124" height="22" rx="6" fill="#14262B" stroke="#1E463F" stroke-width="1" />
-    <text x="698" y="525" text-anchor="middle" class="font-mono pill-text">Workflow Skills</text>
+    <rect x="794" y="352" width="102" height="23" rx="6" fill="#152336" stroke="#1E3A5F" stroke-width="1" />
+    <text x="845" y="367.5" text-anchor="middle" class="font-mono pill-text">oracle-gaps</text>
+
+    <rect x="904" y="352" width="94" height="23" rx="6" fill="#152336" stroke="#1E3A5F" stroke-width="1" />
+    <text x="951" y="367.5" text-anchor="middle" class="font-mono pill-text">TLA+ / TLC</text>
+
+    <rect x="1006" y="352" width="84" height="23" rx="6" fill="#152336" stroke="#1E3A5F" stroke-width="1" />
+    <text x="1048" y="367.5" text-anchor="middle" class="font-mono pill-text">OpenAPI</text>
   </g>
 
-  <line x1="436" y1="540" x2="436" y2="556" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-down)" />
-
-  <!-- ================= LAYER 5 ================= -->
+  <!-- ================= ROW 4 ================= -->
   <g class="font-sans">
-    <rect x="40" y="560" width="792" height="90" rx="14" fill="url(#card-fill)" stroke="#243248" stroke-width="1.2" />
-    <rect x="40" y="560" width="6" height="90" rx="3" fill="#FB7185" />
+    <rect x="38" y="398" width="1084" height="80" rx="13" fill="url(#row-std)" stroke="#243248" stroke-width="1.2" />
+    <rect x="38" y="398" width="6" height="80" rx="3" fill="#FBBF24" />
 
-    <rect x="60" y="574" width="30" height="22" rx="6" fill="#4C0519" />
-    <text x="75" y="589" text-anchor="middle" class="font-mono layer-num" fill="#FECDD3">05</text>
+    <text x="58" y="428" class="prob-title">AI 写假绿测试，同类低级错反复犯</text>
+    <text x="58" y="449" class="prob-sub">固定等待、条件断言、滥用 mock，写在文档里的</text>
+    <text x="58" y="465" class="prob-sub">注意事项在上下文变长后反复被遗忘或绕过。</text>
 
-    <text x="102" y="590" class="layer-title">度量与经验演进层</text>
-    <text x="60" y="611" class="layer-desc">量化对比模型与流程改动，沉淀测量结论，并把反复纠正的教训压成机械规则。</text>
+    <line x1="378" y1="438" x2="398" y2="438" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)" />
 
-    <rect x="60" y="620" width="88" height="22" rx="6" fill="#271726" stroke="#4C1D35" stroke-width="1" />
-    <text x="104" y="635" text-anchor="middle" class="font-mono pill-text">NiceEval</text>
+    <text x="412" y="428" class="how-text">把教训压成毫秒级类型与多语言 Lint 护栏</text>
+    <text x="412" y="449" class="how-sub">按「架构/类型 &gt; Lint &gt; 测试 &gt; 文档」下沉约束，</text>
+    <text x="412" y="465" class="how-sub">堵死行内禁用后门，用原生快 Linter + 跨语言 AST 规则。</text>
 
-    <rect x="156" y="620" width="84" height="22" rx="6" fill="#271726" stroke="#4C1D35" stroke-width="1" />
-    <text x="198" y="635" text-anchor="middle" class="font-mono pill-text">memory/</text>
+    <line x1="760" y1="438" x2="780" y2="438" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)" />
 
-    <rect x="248" y="620" width="128" height="22" rx="6" fill="#271726" stroke="#4C1D35" stroke-width="1" />
-    <text x="312" y="635" text-anchor="middle" class="font-mono pill-text">pstack correct</text>
+    <rect x="794" y="413" width="144" height="23" rx="6" fill="#1E2433" stroke="#443922" stroke-width="1" />
+    <text x="866" y="428.5" text-anchor="middle" class="font-mono pill-text">Oxlint + Landmines</text>
 
-    <rect x="384" y="620" width="160" height="22" rx="6" fill="#271726" stroke="#4C1D35" stroke-width="1" />
-    <text x="464" y="635" text-anchor="middle" class="font-mono pill-text">benchmark-checklist</text>
+    <rect x="946" y="413" width="144" height="23" rx="6" fill="#1E2433" stroke="#443922" stroke-width="1" />
+    <text x="1018" y="428.5" text-anchor="middle" class="font-mono pill-text">ast-grep 自定义规则</text>
 
-    <rect x="552" y="620" width="140" height="22" rx="6" fill="#271726" stroke="#4C1D35" stroke-width="1" />
-    <text x="622" y="635" text-anchor="middle" class="font-mono pill-text">形式化模型同步</text>
+    <rect x="794" y="442" width="204" height="23" rx="6" fill="#1E2433" stroke="#443922" stroke-width="1" />
+    <text x="896" y="457.5" text-anchor="middle" class="font-mono pill-text">golangci-lint / clippy / ruff</text>
+
+    <rect x="1006" y="442" width="96" height="23" rx="6" fill="#1E2433" stroke="#443922" stroke-width="1" />
+    <text x="1054" y="457.5" text-anchor="middle" class="font-mono pill-text">noInlineConfig</text>
   </g>
 
-  <!-- ================= CLOSED FEEDBACK LOOPS ================= -->
+  <!-- ================= ROW 5 ================= -->
   <g class="font-sans">
-    <path d="M 832 590 L 898 590 Q 914 590 914 574 L 914 401 Q 914 385 898 385 L 842 385"
-          fill="none" stroke="#FBBF24" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-amber)" />
+    <rect x="38" y="488" width="1084" height="80" rx="13" fill="url(#row-std)" stroke="#243248" stroke-width="1.2" />
+    <rect x="38" y="488" width="6" height="80" rx="3" fill="#34D399" />
 
-    <rect x="846" y="458" width="136" height="52" rx="10" fill="#181924" stroke="#92400E" stroke-width="1.2" />
-    <text x="914" y="479" text-anchor="middle" class="loop-title" fill="#FDE68A">教训结构化下沉</text>
-    <text x="914" y="497" text-anchor="middle" class="loop-sub">类型与 Lint 硬护栏</text>
+    <text x="58" y="518" class="prob-title">多 Agent 并行互踩、产出补丁与套话</text>
+    <text x="58" y="539" class="prob-sub">本机同时跑多个重测试互相拖死；缺乏对抗评审时</text>
+    <text x="58" y="555" class="prob-sub">容易残留兼容分支、噪音注释与未经实证的改动。</text>
 
-    <path d="M 832 622 L 998 622 Q 1014 622 1014 606 L 1014 179 Q 1014 163 998 163 L 842 163"
-          fill="none" stroke="#818CF8" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrow-indigo)" />
+    <line x1="378" y1="528" x2="398" y2="528" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)" />
 
-    <rect x="942" y="242" width="144" height="52" rx="10" fill="#15182B" stroke="#4338CA" stroke-width="1.2" />
-    <text x="1014" y="263" text-anchor="middle" class="loop-title" fill="#C7D2FE">反向修订意图</text>
-    <text x="1014" y="281" text-anchor="middle" class="loop-sub">Spec、术语与品味</text>
+    <text x="412" y="518" class="how-text">隔离并行执行 + 竞争原型 + 只认实证的对抗审查</text>
+    <text x="412" y="539" class="how-sub">统一调度多 Agent、把重测试挪到远端沙箱；设计分歧</text>
+    <text x="412" y="555" class="how-sub">先跑多路原型实测，diff 审查只保留跑得出来的反例。</text>
+
+    <line x1="760" y1="528" x2="780" y2="528" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+
+    <rect x="794" y="503" width="68" height="23" rx="6" fill="#14262B" stroke="#1E463F" stroke-width="1" />
+    <text x="828" y="518.5" text-anchor="middle" class="font-mono pill-text">herdr</text>
+
+    <rect x="870" y="503" width="146" height="23" rx="6" fill="#14262B" stroke="#1E463F" stroke-width="1" />
+    <text x="943" y="518.5" text-anchor="middle" class="font-mono pill-text">Crabbox / instabox</text>
+
+    <rect x="794" y="532" width="214" height="23" rx="6" fill="#14262B" stroke="#1E463F" stroke-width="1" />
+    <text x="901" y="547.5" text-anchor="middle" class="font-mono pill-text">pstack (arena / interrogate)</text>
+
+    <rect x="1016" y="532" width="90" height="23" rx="6" fill="#14262B" stroke="#1E463F" stroke-width="1" />
+    <text x="1061" y="547.5" text-anchor="middle" class="font-mono pill-text">blast-radius</text>
   </g>
 
-  <!-- ================= FOOTER ================= -->
+  <!-- ================= ROW 6 ================= -->
   <g class="font-sans">
-    <line x1="40" y1="670" x2="1080" y2="670" stroke="#1E293B" stroke-width="1" />
-    <text x="40" y="692" class="footer-strong">按风险分级启用：</text>
-    <text x="142" y="692" class="footer-text">L1 原型期（访谈 + 基础 Lint）  ·  L2 常规演进（Concord + 测试 + Landmines / ast-grep）  ·  L3 核心域（叠加 Oracles / TLA+）</text>
+    <rect x="38" y="578" width="1084" height="80" rx="13" fill="url(#row-std)" stroke="#243248" stroke-width="1.2" />
+    <rect x="38" y="578" width="6" height="80" rx="3" fill="#FB7185" />
+
+    <text x="58" y="608" class="prob-title">换模型或改流程后，分不清真假好坏</text>
+    <text x="58" y="629" class="prob-sub">调整提示词、skill 或模型全靠体感，排查出来的</text>
+    <text x="58" y="645" class="prob-sub">根因和性能结论随会话结束而丢失。</text>
+
+    <line x1="378" y1="618" x2="398" y2="618" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+
+    <text x="412" y="608" class="how-text">可复现评测 + 实测记忆 + 错因反哺闭环</text>
+    <text x="412" y="629" class="how-sub">用固定任务集量化对比效果、核查性能基准真伪，</text>
+    <text x="412" y="645" class="how-sub">并定期归类高频纠偏，固化回 Lint、类型或 Spec。</text>
+
+    <line x1="760" y1="618" x2="780" y2="618" stroke="#64748B" stroke-width="1.5" marker-end="url(#arrow-muted)" />
+
+    <rect x="794" y="593" width="88" height="23" rx="6" fill="#271726" stroke="#4C1D35" stroke-width="1" />
+    <text x="838" y="608.5" text-anchor="middle" class="font-mono pill-text">NiceEval</text>
+
+    <rect x="890" y="593" width="84" height="23" rx="6" fill="#271726" stroke="#4C1D35" stroke-width="1" />
+    <text x="932" y="608.5" text-anchor="middle" class="font-mono pill-text">memory/</text>
+
+    <rect x="982" y="593" width="122" height="23" rx="6" fill="#271726" stroke="#4C1D35" stroke-width="1" />
+    <text x="1043" y="608.5" text-anchor="middle" class="font-mono pill-text">pstack correct</text>
+
+    <rect x="794" y="622" width="156" height="23" rx="6" fill="#271726" stroke="#4C1D35" stroke-width="1" />
+    <text x="872" y="637.5" text-anchor="middle" class="font-mono pill-text">benchmark-checklist</text>
+  </g>
+
+  <!-- Footer -->
+  <g class="font-sans">
+    <line x1="38" y1="678" x2="1122" y2="678" stroke="#1E293B" stroke-width="1" />
+    <text x="38" y="702" class="footer-strong">按遇到的问题逐级加工具：</text>
+    <text x="196" y="702" class="footer-text">原型期（访谈 + 基础 Lint）  ·  常规演进（+ Concord、Landmines 与 ast-grep）  ·  高风险核心域（+ Oracles 与 TLA+）</text>
   </g>
 </svg>

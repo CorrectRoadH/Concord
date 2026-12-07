@@ -1,60 +1,50 @@
 # Concord
 
-**Own the intent layer of an AI-era SDLC: people review the Spec, agents implement it, and specialist tools prove and guard the result.**
+**Develop from specs: people review intent, coding agents build and prove it, and each real problem gets the right tool.**
 
 English · [简体中文](README.zh-CN.md)
 
-Concord is a local, spec-driven development (SDD) CLI and web workspace for developers and coding agents. It stores readable Specs, terminology, taste, and source-derived intent maps as plain Git files. No account, model API, or cloud service is required.
+Concord is a local spec-driven development (SDD) CLI and web workspace for developers and coding agents. It keeps readable Specs, terminology, project taste, and source-derived intent maps as plain Git files. No account, model API, or cloud service is required.
 
-Concord does not replace your test runner, linter, or agent orchestrator. It owns the layer other tools leave open: **making product intent readable, consistent across sessions, and traceable to code and tests**.
+Building software with coding agents hits six concrete failure modes. Concord handles intent, terminology, and traceability, and pairs with specialist tools for the rest.
 
-![Concord Composable AI-Era SDLC Stack](docs/assets/concord-sdlc.svg)
+![Problems When Building with Coding Agents — Approaches & Tools](docs/assets/concord-sdlc.svg)
 
-## The problem Concord solves
+## What breaks — and how we solve each problem
 
-Coding agents make writing code cheap. The real bottlenecks move to **human review bandwidth** and **intent drift across parallel agents and sessions**:
+Coding agents make generating code cheap. What breaks first is **human review bandwidth**, **cross-session consistency**, and **trusting that green tests mean working software**:
 
-- **Specs nobody reads.** A dry dump of fields and edge cases goes unreviewed and rots. Concord formats Features as tutorials, writes Use Cases step by step, separates behavior from `architecture.md`, and plays `p5` animations in the web workspace.
-- **AI that renames concepts and overturns decisions.** Fresh sessions invent new words or re-decide settled tradeoffs. Concord locks one term per concept in `concepts.md`, enforces `writing.md`, keeps shared rules in `taste.md`, and puts history in `memory/`.
-- **Piles of tests disconnected from user intent.** Agents happily generate branch tests for every function without showing which user journey they guard. Concord connects code and tests to Use Cases via source annotations (`@concord-implements`, `@use-case`) and derives reverse links and relationship gaps automatically.
-- **Structural links alone do not prove correctness.** A passing `concord check` guarantees that docs, terms, and links agree—not that the implementation is bug-free or that a test avoids mocks and fixed sleeps. That is why Concord is built to compose with dedicated verification and lint tools.
-
-## The composable SDLC stack
-
-Concord acts as Layer 1 in a five-layer, orthogonal SDLC stack. Each layer solves a distinct trust problem using the strongest tool for that job:
-
-| Layer | Core question | Recommended tools & practices |
+| Problem we hit | How we solve it | Tools we combine |
 | --- | --- | --- |
-| **1. Intent & Domain Language** | What must the system do now, what are concepts called, and how do people review changes? | **Concord** (Features, Use Cases, `concepts.md`, `taste.md`, `writing.md`, traceability, web workspace with `p5`) + pre-spec alignment interviews (such as `grill-me`) and concise review briefs (`ketchup`) |
-| **2. Executable Verification** | Does the real code honor its promises across journeys, edge cases, and concurrency? | Routine flows: **Vitest**, **Playwright**. Complex state machines, caches, parsers, or incremental logic: **TanStack Oracles** (independent reference models + `oracle-gaps` mutation checks). Concurrent protocols and invariants: **TLA+ / TLC**. Public interfaces: **OpenAPI** and strict types |
-| **3. Structural Guardrails (Lint & Types)** | How do we mechanically block fake tests, drift, and repeated agent mistakes in milliseconds? | Spec & term lint (`concord check`), language-native linters, test-hygiene linters (**Landmines**, `@tanstack/eslint-plugin-oracles` with `noInlineConfig`), and cross-language AST rules (**ast-grep**) |
-| **4. Execution & Engineering Discipline** | How do parallel agents work safely, offload heavy suites, and challenge diffs? | Parallel agent runners (**herdr**), remote test sandboxes (**Crabbox**, **instabox**), workflow skills, and empirical engineering practices (such as **pstack**'s `arena` competing prototypes, `interrogate` proof-backed diff review, `blast-radius`, and anti-slop cleanup) |
-| **5. Evaluation & Feedback** | Did changing models, skills, or rules actually improve outcomes, and how do we stop repeat bugs? | **NiceEval** for reproducible benchmarks, repository `memory/` for measured findings, and systematic correction loops (`pstack correct`, `benchmark-checklist`) that push repeat lessons down into types and lint |
+| **1. Specs nobody reads; changes lose code links** | Write Features as tutorials, Use Cases step by step, and complex flows as `p5` animations. Separate behavior from `architecture.md`, and derive reverse links and gaps from source annotations. | **Concord**, Web workspace (`p5`), `concord trace`, `@concord-implements`, `@use-case` |
+| **2. AI renames concepts and overturns settled decisions** | Lock one term per concept in `concepts.md`, ban vague words in `writing.md`, keep shared rules in `taste.md`, and move history to `memory/`. Interview before writing Specs and review concise briefs. | **Concord**, `concord check`, `grill-me`, `ketchup` |
+| **3. Green tests still miss edge cases and race bugs** | Keep example tests for routine journeys. For complex state machines, caches, or parsers, compare real code against simple models and check mutation gaps. Model concurrent protocols formally before coding. | **Vitest**, **Playwright**, **TanStack Oracles** (`oracle-gaps`), **TLA+ / TLC**, **OpenAPI** |
+| **4. Agents write fake tests and repeat the same mistakes** | Stop piling prose into `AGENTS.md`. Turn repeat corrections into millisecond checks in priority order: **types > lint > tests > skills > docs**, and block inline disable comments. | **Oxlint** + **Landmines**, `@tanstack/eslint-plugin-oracles` (`noInlineConfig`), **`golangci-lint`**, **`clippy`**, **`ruff`**, **`ast-grep`** |
+| **5. Parallel agents collide, choke laptops, and ship slop** | Dispatch workers cleanly, move heavy test runs to remote sandboxes, run competing prototypes on open design questions, and keep only review findings backed by runnable proof. | **herdr**, **Crabbox**, **instabox**, **pstack** (`arena`, `interrogate`, `blast-radius`, `no-comments`) |
+| **6. Hard to tell if changing models or workflows actually helps** | Measure real tasks with reproducible evals, audit benchmark numbers, retain root causes in `memory/`, and feed recurring mistakes back into lint and Specs. | **NiceEval**, `memory/`, `pstack correct`, `benchmark-checklist` |
 
-### Multi-language lint guardrails
+### Why multi-language lint matters
 
-Prose rules in `AGENTS.md` fade as context grows. When you fix the same agent mistake twice, encode it in order: **architecture / types > lint > CI / tests > skills > prose**.
+Rules written only in prose fade as context windows fill up. Fast, mechanical lint turns hard-won lessons into immediate errors that agents cannot talk around.
 
-Oxlint covers JS/TS (`.js`, `.ts`, `.jsx`, `.tsx`, plus `<script>` blocks in `.vue`/`.svelte`/`.astro`). For multi-language repositories, combine fast native linters with a shared cross-language AST rule layer:
+Oxlint covers JS/TS (`.js`, `.ts`, `.jsx`, `.tsx`, plus `<script>` blocks in `.vue`/`.svelte`/`.astro`). Across multi-language repos, pair fast native linters with one shared AST rule tool:
 
-| Scope | Tool | High-value guardrails for coding agents |
+| Language / Scope | Tool | What problem it blocks |
 | --- | --- | --- |
-| **JS / TS** | **Oxlint** (+ **Landmines**) | Millisecond runs; ESLint-compatible `jsPlugins` catch conditional assertions, fixed sleeps, test-double abuse, and oversized modules; add scoped ESLint where config-level `noInlineConfig` is required |
-| **Go** | **`golangci-lint`** | `errcheck`, `staticcheck`, `bodyclose`, `exhaustive`, `depguard` (package dependency boundaries), and `forbidigo` (ban risky calls such as `time.Sleep` in tests) |
-| **Rust** | **`clippy`** (`-D warnings`) | Deny `unwrap_used`, `expect_used`, `panic`, and `todo` to prevent shortcut crash paths |
-| **Python** | **`ruff`** + type checker | Fast Rust-based lint covering flake8, bugbear, bandit, and imports alongside `pyright` / `ty` |
-| **Cross-language rules** | **`ast-grep` (`sg`)** | Tree-sitter AST lint in concise YAML with built-in `sg test`; lets agents author and test custom rules across TS, Go, Rust, Python, SQL, and YAML |
-| **Specs & docs** | **`concord check`** | Language-agnostic validation for document structure, terminology, writing rules, and source links |
+| **JS / TS** | **Oxlint** (+ **Landmines**) | Conditional assertions, fixed sleeps, mock abuse, and oversized files; add scoped ESLint where config-level `noInlineConfig` is needed |
+| **Go** | **`golangci-lint`** | Ignored errors (`errcheck`), leaked resources (`bodyclose`), broken package boundaries (`depguard`), and banned calls such as `time.Sleep` in tests (`forbidigo`) |
+| **Rust** | **`clippy`** (`-D warnings`) | Shortcut crash paths by denying `unwrap_used`, `expect_used`, `panic`, and `todo` |
+| **Python** | **`ruff`** + `pyright` / `ty` | Fast Rust-based lint for bugs, security footguns, imports, and static types |
+| **Cross-language rules** | **`ast-grep` (`sg`)** | Project-specific AST rules in concise YAML with `sg test` across TS, Go, Rust, Python, SQL, and YAML |
+| **Specs & docs** | **`concord check`** | Deprecated terms, vague wording, broken references, and unlinked specs in any language |
 
-### Adopt progressively by risk
+### Add tools only when the problem hurts
 
-Avoid letting process overhead outweigh the software itself. Enable layers gradually:
+Process overhead should never outweigh the software itself. Adopt pieces gradually as the project grows:
 
-| Level | Scope | What to enable |
-| --- | --- | --- |
-| **L1 Prototype** | Exploratory ideas and throwaway spikes | Quick requirement alignment (or competing prototypes) + minimal runnable test + base types and lint |
-| **L2 Steady product** | Everyday application and service code (~80% of a repo) | **Concord** core (Feature / Use Case, `concepts.md`, `taste.md`, `concord check`) + Vitest/Playwright + Landmines / native lint / `ast-grep` + parallel agent workflows |
-| **L3 Critical core** | High-stakes modules (~10%–20%: ledgers, settlement, distributed coordination, storage/sync engines, parsers) | Add **TanStack Oracles** (`oracle-gaps`) for stateful implementations, **TLA+** for concurrency invariants, and adversarial diff checks (`interrogate` / `blast-radius`) |
+- **Prototype / spike**: Quick alignment interview (or competing prototypes), minimal runnable test, and base types and lint.
+- **Steady product (~80% of code)**: Add **Concord** (`concepts.md`, `taste.md`, `concord check`), Vitest/Playwright, **Landmines**, native lint, **`ast-grep`**, and parallel runners.
+- **Critical core (~10%–20%: ledgers, settlement, sync engines, parsers)**: Add **TanStack Oracles** (`oracle-gaps`), **TLA+** for concurrency invariants, and proof-backed review (`interrogate`, `blast-radius`).
 
 ## How the workflow runs: Spec first
 
@@ -73,7 +63,7 @@ Different changes start at different places:
 | Defect against the Spec | Keep intended behavior, add a failing regression test, then fix and verify ([details](docs/feature/local-sdlc/use-case/validate-change-with-project-tools.md)) |
 | Behavior-preserving refactor | Keep behavior pages stable; [update `architecture.md` and verify existing behavior](docs/feature/local-sdlc/use-case/refactor-preserving-behavior.md) |
 
-When a Use Case changes, trace the impacted code, tests, and unlinked gaps directly from source:
+When a Use Case changes, trace impacted code, tests, and unlinked gaps directly from source:
 
 ```sh
 concord --fresh trace show docs/feature/greeting/use-case/greet-name.md
@@ -189,4 +179,4 @@ Use `concord <command> --help` for flags, `--json` for machine-readable output, 
 | View GitHub and Linear feedback alongside Issues | [Feedback commands](docs/feature/feedback/cli.md) |
 | Explore all product Specs or contribute | [Documentation](docs/README.md) · [Engineering guide](docs/engineering/self-hosting/README.md) |
 
-The linked detailed specs and guides are primarily in Chinese. Both README files cover the same overview, stack, and quick-start workflow.
+The linked detailed specs and guides are primarily in Chinese. Both README files cover the same problems, tools, and quick-start workflow.
