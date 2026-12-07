@@ -1,173 +1,111 @@
 # Concord
 
-**Develop from specs: people review the spec, agents implement it and prove it with tests, and Concord checks that the three agree.**
+**Own the intent layer of an AI-era SDLC: people review the Spec, agents implement it, and specialist tools prove and guard the result.**
 
 English · [简体中文](README.zh-CN.md)
 
-Concord is a local spec-driven development tool for developers and coding agents. The spec is the single source of truth for what the software must do. People review changes to the spec; agents implement the spec and prove it with tests; Concord checks that the spec, the implementation, and the tests still agree. A CLI and a bundled web workspace work with the same repository files.
+Concord is a local, spec-driven development (SDD) CLI and web workspace for developers and coding agents. It stores readable Specs, terminology, taste, and source-derived intent maps as plain Git files. No account, model API, or cloud service is required.
 
-Everything is a plain file in your Git worktree, and people and agents edit all of them directly. Concord commands run the steps a change requires, such as verifying a fix. `concord check` verifies that specs, tests, and code still agree. The core workflow needs no account, model API, or cloud service.
+Concord does not replace your test runner, linter, or agent orchestrator. It owns the layer other tools leave open: **making product intent readable, consistent across sessions, and traceable to code and tests**.
 
-## The development workflow: spec first
+![Concord Composable AI-Era SDLC Stack](docs/assets/concord-sdlc.svg)
 
-Concord follows spec-driven development (SDD): define the intended behavior before implementing it, and keep that spec as the basis for later changes. Your project chooses its language, package manager, and test runner.
+## The problem Concord solves
 
-1. **Read the current intent.** Start with the relevant Feature, its Use Cases, and the project's rules. Follow existing links to code and tests before deciding what to change.
-2. **Write and review the change in the spec.** Describe what the user does, what they observe, and how to verify it. Settle open design questions and put the chosen rules in the spec before implementing the affected behavior.
-3. **Implement and test that behavior.** Link code and tests to the Use Case or step they serve. If the intended behavior needs to change during implementation, update the spec before continuing with that change.
-4. **Verify and review the result.** Run `concord check` and the project's tests and quality checks. Review the spec diff alongside the related implementation and test results. A valid link alone does not establish that the behavior works.
+Coding agents make writing code cheap. The real bottlenecks move to **human review bandwidth** and **intent drift across parallel agents and sessions**:
 
-Different roles usually take these steps. Whoever writes the spec settles names, behavior and verification. Implementers follow it and stop only when it is missing something or contradicts the facts.
+- **Specs nobody reads.** A dry dump of fields and edge cases goes unreviewed and rots. Concord formats Features as tutorials, writes Use Cases step by step, separates behavior from `architecture.md`, and plays `p5` animations in the web workspace.
+- **AI that renames concepts and overturns decisions.** Fresh sessions invent new words or re-decide settled tradeoffs. Concord locks one term per concept in `concepts.md`, enforces `writing.md`, keeps shared rules in `taste.md`, and puts history in `memory/`.
+- **Piles of tests disconnected from user intent.** Agents happily generate branch tests for every function without showing which user journey they guard. Concord connects code and tests to Use Cases via source annotations (`@concord-implements`, `@use-case`) and derives reverse links and relationship gaps automatically.
+- **Structural links alone do not prove correctness.** A passing `concord check` guarantees that docs, terms, and links agree—not that the implementation is bug-free or that a test avoids mocks and fixed sleeps. That is why Concord is built to compose with dedicated verification and lint tools.
 
-Reviewers judge the result against the spec and actual runs; passing tests alone are not acceptance. A spec that implementers need not ask about lets people and agents work in parallel without guessing ([taste](docs/taste.md#t-11)).
+## The composable SDLC stack
 
-The starting point depends on the change:
+Concord acts as Layer 1 in a five-layer, orthogonal SDLC stack. Each layer solves a distinct trust problem using the strongest tool for that job:
 
-| Change | How to approach it |
+| Layer | Core question | Recommended tools & practices |
+| --- | --- | --- |
+| **1. Intent & Domain Language** | What must the system do now, what are concepts called, and how do people review changes? | **Concord** (Features, Use Cases, `concepts.md`, `taste.md`, `writing.md`, traceability, web workspace with `p5`) + pre-spec alignment interviews (such as `grill-me`) and concise review briefs (`ketchup`) |
+| **2. Executable Verification** | Does the real code honor its promises across journeys, edge cases, and concurrency? | Routine flows: **Vitest**, **Playwright**. Complex state machines, caches, parsers, or incremental logic: **TanStack Oracles** (independent reference models + `oracle-gaps` mutation checks). Concurrent protocols and invariants: **TLA+ / TLC**. Public interfaces: **OpenAPI** and strict types |
+| **3. Structural Guardrails (Lint & Types)** | How do we mechanically block fake tests, drift, and repeated agent mistakes in milliseconds? | Spec & term lint (`concord check`), language-native linters, test-hygiene linters (**Landmines**, `@tanstack/eslint-plugin-oracles` with `noInlineConfig`), and cross-language AST rules (**ast-grep**) |
+| **4. Execution & Engineering Discipline** | How do parallel agents work safely, offload heavy suites, and challenge diffs? | Parallel agent runners (**herdr**), remote test sandboxes (**Crabbox**, **instabox**), workflow skills, and empirical engineering practices (such as **pstack**'s `arena` competing prototypes, `interrogate` proof-backed diff review, `blast-radius`, and anti-slop cleanup) |
+| **5. Evaluation & Feedback** | Did changing models, skills, or rules actually improve outcomes, and how do we stop repeat bugs? | **NiceEval** for reproducible benchmarks, repository `memory/` for measured findings, and systematic correction loops (`pstack correct`, `benchmark-checklist`) that push repeat lessons down into types and lint |
+
+### Multi-language lint guardrails
+
+Prose rules in `AGENTS.md` fade as context grows. When you fix the same agent mistake twice, encode it in order: **architecture / types > lint > CI / tests > skills > prose**.
+
+Oxlint covers JS/TS (`.js`, `.ts`, `.jsx`, `.tsx`, plus `<script>` blocks in `.vue`/`.svelte`/`.astro`). For multi-language repositories, combine fast native linters with a shared cross-language AST rule layer:
+
+| Scope | Tool | High-value guardrails for coding agents |
+| --- | --- | --- |
+| **JS / TS** | **Oxlint** (+ **Landmines**) | Millisecond runs; ESLint-compatible `jsPlugins` catch conditional assertions, fixed sleeps, test-double abuse, and oversized modules; add scoped ESLint where config-level `noInlineConfig` is required |
+| **Go** | **`golangci-lint`** | `errcheck`, `staticcheck`, `bodyclose`, `exhaustive`, `depguard` (package dependency boundaries), and `forbidigo` (ban risky calls such as `time.Sleep` in tests) |
+| **Rust** | **`clippy`** (`-D warnings`) | Deny `unwrap_used`, `expect_used`, `panic`, and `todo` to prevent shortcut crash paths |
+| **Python** | **`ruff`** + type checker | Fast Rust-based lint covering flake8, bugbear, bandit, and imports alongside `pyright` / `ty` |
+| **Cross-language rules** | **`ast-grep` (`sg`)** | Tree-sitter AST lint in concise YAML with built-in `sg test`; lets agents author and test custom rules across TS, Go, Rust, Python, SQL, and YAML |
+| **Specs & docs** | **`concord check`** | Language-agnostic validation for document structure, terminology, writing rules, and source links |
+
+### Adopt progressively by risk
+
+Avoid letting process overhead outweigh the software itself. Enable layers gradually:
+
+| Level | Scope | What to enable |
+| --- | --- | --- |
+| **L1 Prototype** | Exploratory ideas and throwaway spikes | Quick requirement alignment (or competing prototypes) + minimal runnable test + base types and lint |
+| **L2 Steady product** | Everyday application and service code (~80% of a repo) | **Concord** core (Feature / Use Case, `concepts.md`, `taste.md`, `concord check`) + Vitest/Playwright + Landmines / native lint / `ast-grep` + parallel agent workflows |
+| **L3 Critical core** | High-stakes modules (~10%–20%: ledgers, settlement, distributed coordination, storage/sync engines, parsers) | Add **TanStack Oracles** (`oracle-gaps`) for stateful implementations, **TLA+** for concurrency invariants, and adversarial diff checks (`interrogate` / `blast-radius`) |
+
+## How the workflow runs: Spec first
+
+Concord keeps the Spec as the single source of truth for what the software must do. Your project chooses its own language, package manager, and test runner.
+
+1. **Read current intent.** Start from the relevant Feature, Use Cases, and `taste.md`, then follow existing links to code and tests.
+2. **Update and review the Spec first.** Describe what the user does, observes, and expects. Settle open design questions before writing code.
+3. **Implement and prove.** Annotate code and tests with their Use Case. If behavior must change mid-task, update the Spec first.
+4. **Verify and review together.** Run `concord check`, your linters, and your test suites. Review the Spec diff alongside implementation and real run evidence—valid links never replace execution proof.
+
+Different changes start at different places:
+
+| Change | How to proceed |
 | --- | --- |
-| New or changed behavior | Update the Feature and affected Use Cases first, then [implement and test them](docs/feature/local-sdlc/use-case/evolve-existing-spec.md) |
-| A defect against the spec | Keep the intended behavior, commit a failing regression test, then commit the fix and [verify it](#fix-a-defect) |
-| A refactor that preserves behavior | Keep the behavior spec stable; [update architecture pages where the internal design changes and verify the existing behavior](docs/feature/local-sdlc/use-case/refactor-preserving-behavior.md) |
+| New or changed behavior | Update the Feature and Use Cases first, then [implement and test them](docs/feature/local-sdlc/use-case/evolve-existing-spec.md) |
+| Defect against the Spec | Keep intended behavior, add a failing regression test, then fix and verify ([details](docs/feature/local-sdlc/use-case/validate-change-with-project-tools.md)) |
+| Behavior-preserving refactor | Keep behavior pages stable; [update `architecture.md` and verify existing behavior](docs/feature/local-sdlc/use-case/refactor-preserving-behavior.md) |
 
-The [governance spec](docs/feature/neutral-project-governance/README.md) defines the shared rules; the [agent guide](skills/concord/SKILL.md) explains the tools used to follow them.
-
-### When the spec changes, find the code and tests
-
-Use Case links serve as a source map from product intent to implementation and tests. Code and tests declare their links in source; Concord derives the reverse mapping. You can start at a Use Case or one of its steps and find the functions, code regions, and tests to inspect when that behavior changes.
-
-For example, changing how a greeting handles an empty name starts in its Use Case. In a project with the `greeting` Feature from the [quick start](#quick-start), inspect its relationships and the project's gaps:
+When a Use Case changes, trace the impacted code, tests, and unlinked gaps directly from source:
 
 ```sh
 concord --fresh trace show docs/feature/greeting/use-case/greet-name.md
 concord --fresh trace gaps
 ```
 
-Existing links identify code and tests to review when behavior changes. Gaps identify behavior with no declared implementation or test relationship. Investigate each gap to decide whether work is missing or existing code needs a link.
-
-Linked code still needs to be checked against the changed spec. The mapping does not decide semantic correctness automatically.
-
 See [relationship gaps](docs/feature/local-sdlc/use-case/inspect-relationship-gaps.md) and [trace and review](docs/feature/local-sdlc/use-case/review-traceability.md).
-
-## The problem Concord solves
-
-Concord starts from three problems.
-
-**Specs that nobody can read.** A spec written as a long list of constraints, fields, and edge cases leaves readers unable to say what the feature does or what to run first. A spec nobody understands is not really reviewed, so nobody maintains it.
-
-Concord asks for features written the way you would teach someone to use them: what you can do, then an example you can follow as written. Use Cases read like tutorials, and processes that prose cannot make clear get a p5 animation.
-
-**AI that uses words loosely.** An agent may rename the same thing in every session or switch between spellings, and readers are left guessing whether two words mean the same thing. In Concord each concept has one name and one definition in `concepts.md`, and `check` reports an old name wherever it appears.
-
-**AI that writes piles of useless tests.** Agents happily add a test for every function and branch. Soon nobody can say which test guards which use, and reading the tests tells you nothing about how the product should behave.
-
-Concord asks every test to name the Use Case, or the step of one, that it verifies, so tests read along user journeys. Tests that point at no Use Case are listed so you can inspect their purpose and decide how to handle them.
-
-Around these problems sit the other complexities of building software with coding agents. Requirements live in chat threads and PR descriptions, and design tradeoffs live in someone's memory. Every agent session starts from zero and may re-decide settled semantics. A test claims to protect a feature, but nobody can tell which behavior it guards.
-
-Bugs are declared fixed without evidence. Reviewing thousands of generated lines is also harder than reviewing the few sentences of intent behind them.
-
-Concord starts review from the spec. The spec is Markdown in the repository. Code and tests point to it through source annotations, and the tool derives the reverse links from source. A reviewer reads how the spec changed, follows its links to implementation and tests, and checks the results against the intended behavior.
-
-## How Concord handles development complexity
-
-| Complexity | What Concord does | What you get |
-| --- | --- | --- |
-| Specs are unreadable, so review is a formality | The README and CLI page are the product guide; the architecture page is the technical design; Use Cases describe distinct user goals or paths, with output and tables for variations along the same path | A first-time reader can say what the feature does and how to start, and a reviewer can see how the intent changed |
-| Processes and timing are hard to explain in prose | A `p5` fence in Markdown plays as a looping animation in the web workspace; Mermaid covers static structure | One loop of an animation shows a multi-party flow or a state change; the prose stays the rule and the sketch only illustrates it |
-| People and agents use different words for one thing | `concepts.md` gives each concept one name and a definition, scoped by directory; `check` reports deprecated names | Readers do not guess whether two words mean the same thing, and an agent reading literally finds only one meaning |
-| Vague words and ever-longer sentences | `writing.md` bans words such as `helper` or `resolve` that hide responsibility and limits sentence and paragraph length; each rule gives a replacement and a reason | Implementers do not have to guess what the author meant |
-| Every agent session starts from zero and re-decides settled questions | Cross-feature preferences live in the taste file, tradeoffs in Design records, and findings in Memory, all in the repository | A new session reads the current rules and their reasons instead of overturning them |
-| A spec changes, but nobody knows where to update code or tests | Tests and code point to a Use Case or step through source annotations; reverse links and relationship gaps are derived from source | Start at the changed behavior, inspect the linked code and tests, and investigate gaps for missing work |
-| Refactors churn the spec and the tests | Behavior pages (README, Use Case, CLI, library) are separate from the architecture page | A behavior-preserving refactor changes only the architecture page, so behavior pages and the tests pointing at them stay stable |
-| Reviewers lack validation context | Source annotations and optional collection connect specs to concrete cases and labels; the agent runs project tools and reports evidence | Reviewers inspect the implementation, test scope and actual results |
-| Specs, tests, and code drift apart | `concord check` reports broken links, markers that point at missing specs, and misused words | People and agents edit files directly and learn about mistakes right away |
-| Development logs leak into the spec | Process goes to Memory and open questions go to Issues; `docs/` keeps only current declarations | The spec always describes what the system must do now |
-| Ideas are not settled, or settled but not scheduled | Roadmap keeps a direction in Feature form until `roadmap start` moves it into `docs/feature/` | Unsettled directions are never mistaken for current requirements |
-
-## Every file in a Concord repository
-
-A file's location and its single top-level heading give it identity, kind, and name. Frontmatter holds only facts that cannot be derived, such as an Issue's status. See the [document model](docs/document-model.md) for exact fields.
-
-**Spec: what the system must do now**
-
-| File | What it is | Who reads it, and when |
-| --- | --- | --- |
-| `docs/feature/<f>/README.md` | Entry point of the product guide, written as a tutorial: who uses it, what they can do, a getting-started example, how it works (with a diagram), and links to its Use Cases | Anyone meeting the feature for the first time |
-| `docs/feature/<f>/use-case/<u>.md` | One user journey: starting state, numbered steps with `{#step-id}`, commands, output, and the result; distinct goals or paths get separate Use Cases, while input and error variations along the same path can use a table | Before implementing or writing tests; test annotations point here |
-| `docs/feature/<f>/cli.md`, `library.md`, `api.md` | Exact calls for commands, libraries, or network protocols: output, `--json` fields, exit codes, and named errors | Agents and scripts integrating with the feature; these fields are a public contract |
-| `docs/feature/<f>/format.md`, `ui.md`, `performance.md` | File formats users edit or read, interface layout and interaction, and performance budgets | When writing those files, building the interface, or changing a frequent command |
-| `docs/feature/<f>/architecture.md`, `data-model.md` | Technical design: modules and ownership, data flow, invariants, failure stages, resource lifecycles, and internal storage | When changing the implementation; a behavior-preserving refactor changes only these pages |
-| `docs/engineering/<t>/` | One maintainer capability of this repository, such as build, testing, or performance measurement, using the Feature page kinds | Maintainers of the repository |
-| `docs/architecture.md` | System boundaries and modules across features | When a change spans several features |
-
-**Project rules: what every spec follows**
-
-| File | What it is | Who reads it, and when |
-| --- | --- | --- |
-| `docs/taste.md` | Long-lived cross-feature rules with stable clause IDs; sentences that rely on a rule link its ID | Before planning, implementing, or reviewing any feature |
-| `docs/concepts.md`, `docs/**/concepts.md` | Glossary: each second-level heading is one concept, the heading is its only spelling, and the first paragraph is its definition; frontmatter lists deprecated names | Before writing a domain term; the directory sets the scope |
-| `docs/writing.md`, `docs/**/writing.md` | Writing policy: banned words with replacements and reasons, sentence and paragraph limits | Enforced by `check`; writers read the reason when reported |
-
-**Proposals and decision records: why it was designed this way**
-
-| File | What it is | Who reads it, and when |
-| --- | --- | --- |
-| `docs/roadmap/<r>/` | A direction not yet adopted, written like a Feature; code and tests do not point at it | When discussing what to build next; `roadmap start` moves it into `docs/feature/` |
-| `docs/design/<d>.md` | One open tradeoff: the options and what each costs; once decided, the rule moves into the spec and the page is deleted | When discussing that tradeoff |
-
-**Work items and knowledge: what is wrong and what was learned**
-
-| File | What it is | Who reads it, and when |
-| --- | --- | --- |
-| `docs/issues/<i>.md` | A defect, request, or observation still to handle; deleted once handled, with the result in the commit message | When picking up a problem |
-| `memory/<m>.md` | Reusable lessons from development: measurements, root causes, tradeoffs made; rewritten or deleted when outdated | Before related work, found with `concord memory search` |
-
-**Setup, source, and derived data**
-
-| File | What it is | Who reads it, and when |
-| --- | --- | --- |
-| The Concord block in `AGENTS.md` | Tells agents to read the Concord guidance and run the check before delivery | Agents, every time they enter the repository |
-| `concord.config.ts` | Optional configuration: source roots, test roots, collection adapters, p5 libraries | Only when the defaults do not fit |
-| Annotations in source and tests | `// @use-case <path>` at the top of a test, `// @concord-implements <path>` next to code | Read by `check` and `trace` to derive reverse links |
-| `concord/` in the Git private directory | Per-worktree cache, write recovery records, and leases | Not for reading; `concord cache clear` removes the cache without changing results, while recovery records are handled by `concord recover` and must not be deleted by hand |
-
-## What you can do
-
-- **Define the work.** Write Features and Use Cases, compare design alternatives, and record an explicit decision before implementation.
-- **Find the implementation.** Follow a spec to its annotated files, functions, code regions, and tests. Reverse links are derived from source.
-- **Prove fixes.** Record a defect as an Issue, commit a failing regression test, commit the fix, and close the Issue with a verified, replayable result.
-- **Explain mechanisms with diagrams.** Write a `p5` fence in a spec and the web workspace plays it as a loop, showing multi-party flows and state changes.
-- **Keep one word per concept.** Define concepts in `concepts.md` and banned words in `writing.md`; `check` reports old names and vague words with their replacements.
-- **Review in context.** Inspect specs, source, tests, Issues, feedback, and Git changes in the web workspace, or generate local review material from the CLI.
 
 ## Install
 
-With one command on Linux x64 or Apple Silicon macOS (needs only Git; installs into your home directory):
+Single-command install on Linux x64 or Apple Silicon macOS (requires only Git; installs to your home directory):
 
 ```sh
 curl -fsSL https://github.com/CorrectRoadH/Concord/releases/latest/download/install.sh | sh
 concord --help
 ```
 
-With Homebrew on Linux or Apple Silicon macOS:
+Or install with Homebrew or Nix:
 
 ```sh
+# Homebrew (Linux / Apple Silicon macOS)
 brew install CorrectRoadH/tap/concord
-concord --help
-```
 
-With Nix on Linux:
-
-```sh
+# Nix (Linux)
 nix profile install 'git+https://github.com/CorrectRoadH/homebrew-tap?ref=main#concord'
-concord --help
 ```
 
-Concord ships as a compiled CLI with Bun embedded and ripgrep included, so it needs only Git. It runs on Linux x64 with glibc 2.39 or newer (Ubuntu 24.04 and later) and on Apple Silicon macOS 15 or newer; Windows is not supported.
+Concord ships as a self-contained compiled CLI with Bun and ripgrep embedded. It supports Linux x64 (glibc 2.39+, Ubuntu 24.04+) and Apple Silicon macOS 15+; Windows is not supported.
 
 ## Quick start
 
-In an existing Git repository, initialize Concord:
+Initialize Concord in an existing Git repository and create your first Feature and Use Case:
 
 ```sh
 concord init
@@ -175,16 +113,9 @@ concord new feature greeting --title "Greeting" --pages use-case
 concord new use-case greet-name --feature greeting --title "Greet a name"
 ```
 
-Concord discovers `src/`, `test/`, and `tests/` by default, so `concord.config.ts` is optional. Pass `--source-root` or `--test-root` when your code lives elsewhere, or `--docs-only` for a repository without tests. Initialization creates document templates, a taste file, and an agent guidance block in `AGENTS.md`.
+Concord discovers `src/`, `test/`, and `tests/` by default (`concord.config.ts` is optional). Pass `--source-root`, `--test-root`, or `--docs-only` when your layout differs.
 
-`new` only fills a template; you can create the same files by hand. Write the intended behavior directly in them:
-
-```text
-docs/feature/greeting/README.md
-docs/feature/greeting/use-case/greet-name.md
-```
-
-Link the implementation with a comment immediately before the relevant declaration:
+Annotate the implementation and its test so Concord can derive reverse links:
 
 ```ts
 // @concord-code
@@ -194,57 +125,47 @@ export function greet(name: string): string {
 }
 ```
 
-Add the matching annotation to a test file under your test root:
-
 ```ts
 // @use-case docs/feature/greeting/use-case/greet-name.md
 ```
 
-Then inspect the relationships:
+Run checks and launch the local web workspace:
 
 ```sh
 concord doctor
 concord check
-concord test list
 concord show greeting
-```
-
-`check` validates document structure, relationships and writing rules. Optional `test discover` collects native cases, labels and locations; `test show` displays their bindings to source annotations. Collection does not prove execution or coverage. Coding agents run tests with the project's own tools. See the [test guide](skills/concord/references/test.md).
-
-## Fix a defect
-
-1. Identify the violated spec and add an appropriate regression test. Create an Issue only when work needs tracking; an existing Issue can be linked with `@issue docs/issues/duplicate-sku.md`.
-2. Use the project's test commands to reproduce the defect and validate the fix. The agent manages the environment and cleanup, then reports the commands, results and unverified scope.
-3. Run `concord check` for document and relationship checks. Close a handled Issue with `concord issue close duplicate-sku --reason "..."`.
-
-Closing atomically removes the Issue and its `@issue` markers, preserves the regression test and Spec links, and prints the reason for the commit message. It neither runs tests nor requires particular commits or test receipts. See [validate changes with project tools](docs/feature/local-sdlc/use-case/validate-change-with-project-tools.md).
-
-
-
-## Open the web workspace
-
-```sh
 concord view
 ```
 
-Open the address printed in the terminal. The bundled workspace provides document editing, implementation and test relationships, Issues, Memory, feedback, terminology, and Git diffs. Use cases live inside their feature.
+`concord view` listens on `127.0.0.1:4317` by default and renders docs, `p5` diagrams, source/test links, Issues, Memory, feedback, terminology, and Git diffs. It has no authentication; pass `--host 0.0.0.0` only on a trusted network.
 
-Without `--host`, the server listens on `127.0.0.1:4317`. It has no authentication: anyone who can reach the port can edit the repository and run configured tests. Pass `--host 0.0.0.0` only on a trusted network.
+## Repository layout
 
-## Work with an agent
+Every artifact is a plain Git file; directory paths and headings define identity (see the [document model](docs/document-model.md)):
 
-After initialization the project has four skills, one per workflow step. Trigger them with a slash command such as `/concord-spec` in Claude Code or `$concord-spec` in Codex; agents also pick them up when a task matches:
-
-| Skill | What it does |
+| Path | Purpose |
 | --- | --- |
-| `concord-spec` | Turn a request into a Feature and Use Cases and settle open questions |
-| `concord-implement` | Implement from the spec and link code and tests; stop when the spec falls short |
-| `concord-review` | Review a set of changes against the spec and actual runs |
-| `concord-fix` | Follow the defect workflow: regression test, fix, verification |
+| `docs/feature/<f>/README.md`, `use-case/<u>.md` | Product tutorial, user journeys with `{#step-id}` anchors, and behavior rules |
+| `docs/feature/<f>/cli.md`, `api.md`, `library.md`, `format.md`, `ui.md`, `performance.md` | Public interfaces, file formats, UI interactions, and performance budgets |
+| `docs/feature/<f>/architecture.md`, `data-model.md`, `docs/architecture.md` | Technical design and module boundaries; behavior-preserving refactors edit only these |
+| `docs/taste.md`, `docs/**/concepts.md`, `docs/**/writing.md` | Cross-feature standards, single-name glossary with deprecated aliases, and enforced writing rules |
+| `docs/roadmap/<r>/`, `docs/design/<d>.md` | Unadopted directions and open tradeoffs (deleted once decided and written into the Spec) |
+| `docs/issues/<i>.md`, `memory/<m>.md` | Open work items (deleted on `concord issue close`) and reusable engineering findings |
+| `AGENTS.md`, `concord.config.ts` | Agent guidance block and optional repository layout config |
 
-Run `concord skills install` to add them to a repository that is already initialized. See [run the workflow from an agent](docs/feature/project-onboarding/use-case/run-workflow-from-agent.md).
+## Work with coding agents
 
-Agents can also read the instructions shipped with the installed version, even outside an initialized repository:
+`concord init` (or `concord skills install`) installs four workflow skills (`/concord-spec` in Claude Code, `$concord-spec` in Codex):
+
+| Skill | Role |
+| --- | --- |
+| `concord-spec` | Turn requirements into Features and Use Cases and settle open questions |
+| `concord-implement` | Implement from the Spec and link code and tests; stop with evidence if the Spec falls short |
+| `concord-review` | Accept changes against the Spec and real execution results |
+| `concord-fix` | Add a failing regression test, fix the defect, verify, and close the Issue |
+
+Agents can also inspect bundled instructions without initializing a repository:
 
 ```sh
 concord --skill
@@ -254,21 +175,18 @@ concord --skill test
 concord --skill memory
 ```
 
-Use `concord <command> --help` for exact arguments, `--json` for structured results, and `--root /path/to/project` to target another worktree. Agents edit specs, Issues, and Memory directly; commands such as `issue close` and `roadmap start` run the steps those changes require.
+Use `concord <command> --help` for flags, `--json` for machine-readable output, and `--root <dir>` to target another worktree.
 
 ## Go further
 
 | Task | Guide |
 | --- | --- |
-| Understand the workflow and data ownership | [Spec-first workflow](#the-development-workflow-spec-first) · [Document model](docs/document-model.md) · [Architecture](docs/architecture.md) · [Agent workflow](skills/concord/SKILL.md) |
+| Understand the workflow and data ownership | [Document model](docs/document-model.md) · [Architecture](docs/architecture.md) · [Taste](docs/taste.md) · [Agent workflow](skills/concord/SKILL.md) |
 | Look up commands and outputs | [CLI](docs/feature/local-sdlc/cli.md) |
 | Annotate files, functions, and code regions | [Code guide](skills/concord/references/code.md) |
-| Run tests and verify fixes | [Test guide](skills/concord/references/test.md) |
+| Run tests and verify fixes | [Test guide](skills/concord/references/test.md) · [Project test boundary](docs/feature/local-sdlc/README.md#测试的边界) |
 | Record reusable knowledge | [Memory guide](skills/concord/references/memory.md) |
-| Read GitHub and Linear feedback alongside local Issues | [Feedback commands](docs/feature/feedback/cli.md) |
-| Decide what your project owns in testing | [Project test boundary](docs/feature/local-sdlc/README.md#测试的边界) |
-| Explore the product specs | [Documentation](docs/README.md) |
+| View GitHub and Linear feedback alongside Issues | [Feedback commands](docs/feature/feedback/cli.md) |
+| Explore all product Specs or contribute | [Documentation](docs/README.md) · [Engineering guide](docs/engineering/self-hosting/README.md) |
 
-The linked guides and specs are primarily in Chinese. These two README files cover the same introduction and getting-started workflow.
-
-To work on Concord itself, see the [engineering guide](docs/engineering/self-hosting/README.md).
+The linked detailed specs and guides are primarily in Chinese. Both README files cover the same overview, stack, and quick-start workflow.
