@@ -33,8 +33,9 @@
 
    ```text
    工作区
-   Git 变更  总览  文档  写作  术语
-   Feature  Engineering  Roadmap  Design  Memory  反馈
+   Git 变更  总览  文档  Memory  反馈
+   项目规范
+   Feature  Engineering  Roadmap  Design  写作  术语
    诊断与工具  项目设置
    ```
 

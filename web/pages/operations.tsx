@@ -1,6 +1,6 @@
 import { PathContextMenu } from '../components/path-context-menu.tsx';
 import { copyText } from '../lib/clipboard.ts';
-import { Activity, AlertTriangle, Braces, CheckCircle2, Clipboard, Code2, Database, Play, RefreshCw, Square, Stethoscope, Wrench } from 'lucide-react';
+import { Activity, AlertTriangle, Braces, ArrowUpRight, FileText, GitBranch, ListChecks, CheckCircle2, Clipboard, Code2, Database, Play, RefreshCw, Square, Stethoscope, Wrench } from 'lucide-react';
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { documentHref } from '../lib/document-routing.ts';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
@@ -12,7 +12,7 @@ import { Definition, Empty, Field, PageHeader } from '../components/page.tsx';
 import { PanelEmpty, PanelHeader, RecordList, RecordItem, RecordLink, RecordDetails } from '../components/content-layout.tsx';
 import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card.tsx';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog.tsx';
 import { Input } from '../components/ui/input.tsx';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select.tsx';
@@ -27,14 +27,14 @@ function settle(task: Promise<unknown>): void { void task.catch(() => undefined)
 
 // @concord-code
 // @concord-implements docs/feature/web-workbench/README.md
-export function OverviewPage() {
+export function OverviewPage({ onSearch }: { onSearch(scope: '测试声明' | '实现声明'): void }) {
   const location = useLocation();
   useEffect(() => {
     if (location.hash !== "#workspace-health") return;
     const frame = requestAnimationFrame(() => document.getElementById("workspace-health")?.scrollIntoView({ block: "start" }));
     return () => cancelAnimationFrame(frame);
   }, [location.key, location.hash]);
-  const { snapshot, projection, git, notify } = useWorkspace(); const docs = snapshot.documents;
+  const { snapshot, projection, git, gitIssue, notify } = useWorkspace(); const docs = snapshot.documents;
   const conclusive = projectionIsConclusive(projection);
   const counts = { feature: docs.filter(x => x.metadata.kind === 'feature').length, cases: snapshot.cases.length, code: snapshot.codes.length, findings: snapshot.findings.length };
   const healthUnknownReasons = [
@@ -60,10 +60,55 @@ export function OverviewPage() {
       notify(`复制失败：${cause instanceof Error ? cause.message : String(cause)}`, 'error');
     }
   };
-  return <><PageHeader title={snapshot.project ? snapshot.root.split('/').filter(Boolean).at(-1) ?? '项目工作区' : '尚未初始化的项目'} description={snapshot.root} /><div className="metric-grid"><Metric label="Feature" value={counts.feature} icon={<Braces />} href="/features" /><Metric label="测试声明" value={counts.cases} icon={<CheckCircle2 />} href="/features" /><Metric label="实现声明" value={counts.code} icon={<Code2 />} href="/features" /><Metric label="Git 变更" value={git?.entries.length ?? 0} icon={<Activity />} href="/git" /></div><div className="dashboard-grid"><Card id="workspace-health" className="scroll-mt-4"><CardHeader><CardTitle>工作区健康</CardTitle><CardDescription>来自工作区投影的诊断；不表示当前来源已核验，也不代表测试覆盖率。</CardDescription></CardHeader><CardContent>{healthUnknownReasons.length > 0 && <div className="callout callout--warning"><AlertTriangle /><div><strong>健康结论未知</strong><p>{healthUnknownReasons.join('；')}{projection.changedPaths.length > 0 ? `。变化路径：${projection.changedPaths.slice(0, 6).join('、')}${projection.changedPaths.length > 6 ? ` 等 ${projection.changedPaths.length} 项` : ''}` : ''}</p></div></div>}{snapshot.findings.length > 0 ? <RecordList aria-label="结构诊断">{snapshot.findings.slice(0, 8).map((finding, index) => <RecordItem key={`${finding.path}-${index}`}><div className="flex items-start gap-2"><AlertTriangle className="shrink-0 text-amber-600" /><div><strong>{finding.code}</strong><span className="block text-sm text-muted-foreground">{finding.path}{finding.line ? `:${finding.line}` : ''}</span><p>{finding.message}</p></div></div></RecordItem>)}</RecordList> : conclusive ? <div className="healthy"><CheckCircle2 />没有发现结构问题</div> : null}</CardContent></Card></div><Card className="floating-card"><CardHeader><div className="card-title-row"><div><CardTitle>悬空功能</CardTitle><CardDescription>同时没有实现声明和测试声明的 Feature、Use Case 与 Engineering。</CardDescription></div><div className="inline-badges"><Badge variant="secondary">{conclusive ? floating.length : '未知'}</Badge><Button size="sm" variant="outline" disabled={!conclusive || floating.length === 0} onClick={() => settle(copyFloating())}><Clipboard />复制全部</Button></div></div></CardHeader><CardContent>{!conclusive ? <div className="callout callout--warning"><AlertTriangle /><div><strong>悬空情况未知</strong><p>只有完整、一致且关系已知的投影才能确认缺少实现声明或测试声明。</p></div></div> : floating.length === 0 ? <div className="healthy"><CheckCircle2 />没有悬空功能</div> : <RecordList aria-label="悬空功能">{floating.map(document => <RecordLink key={document.path} to={documentHref(document, snapshot.documents)}><div className="min-w-0"><strong>{document.metadata.title}</strong><span className="block text-sm text-muted-foreground break-all">{document.path}</span></div><div className="inline-badges"><Badge variant="outline">{humanKind(document.metadata.kind)}</Badge><Badge variant="secondary">缺少实现</Badge><Badge variant="secondary">缺少测试</Badge></div></RecordLink>)}</RecordList>}</CardContent></Card></>;
+  const project = snapshot.project ? snapshot.root.split('/').filter(Boolean).at(-1) ?? '项目工作区' : '尚未初始化的项目';
+  return <div className="overview">
+    <header className="overview-heading">
+      <div><h1>{project}</h1><p className="path-text">{snapshot.root}</p></div>
+      {git?.branch && <Link to="/git" className="overview-branch"><GitBranch size={16} />{git.branch}</Link>}
+    </header>
+    <section id="workspace-health" aria-label="工作区健康">
+      <div className="overview-health">
+        <strong>工作区健康</strong>
+        {counts.findings > 0 ? <span>{counts.findings} 项结构诊断</span> : conclusive && <span className="healthy"><CheckCircle2 size={16} />没有发现结构问题</span>}
+        <span className="muted">来自工作区投影，不代表来源核验结果或测试覆盖率。</span>
+      </div>
+      {healthUnknownReasons.length > 0 && <div className="callout callout--warning"><AlertTriangle /><div><strong>健康结论未知</strong><p>{healthUnknownReasons.join('；')}{projection.changedPaths.length > 0 ? `。变化路径：${projection.changedPaths.slice(0, 6).join('、')}${projection.changedPaths.length > 6 ? ` 等 ${projection.changedPaths.length} 项` : ''}` : ''}</p></div></div>}{snapshot.findings.length > 0 ? <RecordList aria-label="结构诊断">{snapshot.findings.map((finding, index) => <RecordItem key={`${finding.path}-${index}`}><div className="flex items-start gap-2"><AlertTriangle className="shrink-0 text-amber-600" /><div><strong>{finding.code}</strong><span className="block text-sm text-muted-foreground">{finding.path}{finding.line ? `:${finding.line}` : ''}</span><p>{finding.message}</p></div></div></RecordItem>)}</RecordList> : null}
+    </section>
+    <div className="overview-stats">
+      <Link to="/features"><Braces /><strong>{counts.feature}</strong>Feature</Link>
+      <button type="button" onClick={() => onSearch('测试声明')}><ListChecks /><strong>{counts.cases}</strong>测试声明</button>
+      <button type="button" onClick={() => onSearch('实现声明')}><Code2 /><strong>{counts.code}</strong>实现声明</button>
+      <Link to="/git"><GitBranch /><strong>{git?.entries.length ?? '—'}</strong>Git 变更</Link>
+    </div>
+    <div className="overview-columns">
+      <section>
+        <PanelHeader title={`悬空功能 · ${conclusive ? floating.length : '未知'}`}
+          actions={<Button size="sm" variant="outline" disabled={!floating.length} onClick={() => settle(copyFloating())}><Clipboard />复制全部</Button>} />
+        {!conclusive ? <div className="callout callout--warning"><AlertTriangle /><div><strong>悬空情况未知</strong><p>只有完整、一致且关系已知的投影才能确认缺少实现声明或测试声明。</p></div></div>
+          : !floating.length ? <div className="healthy"><CheckCircle2 />没有悬空功能</div>
+          : <>
+            <p className="muted">以下条目同时缺少实现声明和测试声明。</p>
+            <RecordList aria-label="悬空功能">{floating.map(document => <RecordLink key={document.path} to={documentHref(document, docs)}>
+              <div className="min-w-0"><strong>{document.metadata.title}</strong><span className="overview-path" title={document.path}>{document.path}</span></div>
+              <span className="muted">{humanKind(document.metadata.kind)}</span>
+            </RecordLink>)}</RecordList>
+          </>}
+      </section>
+      <section>
+        <PanelHeader title="未提交文件" actions={<Button asChild variant="ghost" size="sm"><Link to="/git">查看全部<ArrowUpRight /></Link></Button>} />
+        {gitIssue ? <p role="alert" className="form-error">无法读取 Git 变更：{gitIssue.message}</p>
+          : !git ? <p role="status">正在读取 Git 变更…</p>
+          : git.entries.length === 0 ? <PanelEmpty title="没有未提交变更" />
+          : <RecordList aria-label="未提交文件">{git.entries.slice(0, 5).map(entry => <RecordLink key={entry.path} to={`/git?path=${encodeURIComponent(entry.path)}`}>
+            <div className="min-w-0" title={entry.path}><strong className="flex items-center gap-2"><FileText size={15} className="shrink-0 text-muted-foreground" /><span className="truncate">{entry.path.split('/').at(-1)}</span></strong>
+              <span className="overview-path">{entry.path.split('/').slice(0, -1).join('/') || '项目根目录'}</span>
+            </div>
+            <code>{entry.conflicted ? '冲突' : entry.untracked ? '新增' : (entry.index + entry.worktree).trim()}</code>
+          </RecordLink>)}</RecordList>}
+      </section>
+    </div>
+  </div>;
 }
-
-function Metric({ label, value, icon, href }: { label: string; value: number; icon: React.ReactNode; href: string }) { return <Link to={href} className="metric"><div>{icon}</div><strong>{value}</strong><span>{label}</span></Link>; }
 
 import { contractIdentities, relatedTests, testDeclarationSummary } from '../lib/workspace-display.ts';
 export { contractIdentities } from '../lib/workspace-display.ts';

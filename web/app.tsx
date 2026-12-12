@@ -1,6 +1,6 @@
 import {
-  Activity, BookOpen, BookA, Boxes, Brain, ClipboardCheck, Code2, FlaskConical,
-  GitBranch, Home, Layers3, Map, Menu, MessageSquareText, PanelTop, Search, Settings, Shapes, SpellCheck, X,
+  Activity, ChevronRight, Maximize, Minimize, BookOpen, BookA, Boxes, Brain, ClipboardCheck, Code2, FlaskConical,
+  GitBranch, Home, Layers3, Map as MapIcon, Menu, MessageSquareText, PanelTop, Search, Settings, Shapes, SpellCheck, X,
 } from 'lucide-react';
 import * as stylex from '@stylexjs/stylex';
 import { documentHref } from './lib/document-routing.ts';
@@ -53,7 +53,7 @@ const navigationGroups = [
   { label: '项目规范', items: [
     { href: '/features', label: 'Feature', icon: Shapes },
     { href: '/engineering', label: 'Engineering', icon: Boxes },
-    { href: '/roadmap', label: 'Roadmap', icon: Map },
+    { href: '/roadmap', label: 'Roadmap', icon: MapIcon },
     { href: '/design', label: 'Design', icon: Layers3 },
     { href: '/writing', label: '写作', icon: SpellCheck },
     { href: '/terms', label: '术语', icon: BookA },
@@ -69,26 +69,53 @@ const shellStyles = stylex.create({
   },
 });
 
+type SearchScope = '全部' | '测试声明' | '实现声明';
+
 // @concord-code
 // @concord-implements docs/feature/web-workbench/README.md
-function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange(value: boolean): void }) {
+function SearchDialog({ open, scope, onOpenChange }: { open: boolean; scope: SearchScope; onOpenChange(value: boolean): void }) {
   const { snapshot, projection } = useWorkspace(); const conclusive = projectionIsConclusive(projection); const navigate = useNavigate(); const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(30);
   const results = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase(); if (!q) return [];
-    const contractHref = (reference: string, tab: string) => { const path = reference.split('#')[0]; const ownerPath = snapshot.pages.find(page => page.path === path)?.documentPath ?? path; const owner = snapshot.documents.find(doc => doc.path === ownerPath); return owner ? `${documentHref(owner, snapshot.documents)}?tab=${tab}` : '/features'; };
+    const q = query.trim().toLocaleLowerCase(); if (!open || (!q && scope === '全部')) return [];
+    const pageOwners = new Map(snapshot.pages.map(page => [page.path, page.documentPath]));
+    const owners = new Map(snapshot.documents.map(doc => [doc.path, doc]));
+    const contractHref = (reference: string, tab: string) => {
+      const [path = ''] = reference.split('#');
+      const owner = owners.get(pageOwners.get(path) ?? path);
+      return owner ? `${documentHref(owner, snapshot.documents)}?tab=${tab}` : '/features';
+    };
+    const cases = scope === '实现声明' ? [] : snapshot.cases.filter(item => `${item.id} ${item.name} ${item.file} ${item.contract}`.toLocaleLowerCase().includes(q)).map(item => ({ key: `case:${item.id}`, title: item.name, detail: `测试 · ${item.file}:${item.line}`, href: contractHref(item.contract, 'testing') }));
+    if (scope === '测试声明') return cases;
+    const codes = snapshot.codes.filter(item => `${item.id} ${item.file} ${item.symbol ?? ''} ${item.contracts.join(' ')}`.toLocaleLowerCase().includes(q)).map(item => ({ key: `code:${item.id}`, title: item.symbol ?? `${item.file}:${item.line}`, detail: `实现 · ${item.file}:${item.line}`, href: contractHref(item.contracts[0] ?? '', 'implementation') }));
+    if (scope === '实现声明') return codes;
     const documents = snapshot.documents.filter(doc => `${doc.metadata.title} ${doc.metadata.id} ${doc.path}`.toLocaleLowerCase().includes(q)).map(doc => ({ key: doc.path, title: doc.metadata.title, detail: `${humanKind(doc.metadata.kind)} · ${doc.path}`, href: documentHref(doc, snapshot.documents) }));
     const projectDocs = projectDocPages(snapshot).filter(page => `${projectDocTitle(page)} ${page.path}`.toLocaleLowerCase().includes(q)).map(page => ({ key: page.path, title: projectDocTitle(page), detail: `文档 · ${page.path}`, href: projectDocHref(page.path) }));
-    const cases = snapshot.cases.filter(item => `${item.id} ${item.name} ${item.file} ${item.contract}`.toLocaleLowerCase().includes(q)).map(item => ({ key: `case:${item.id}`, title: item.name, detail: `测试 · ${item.id}`, href: contractHref(item.contract, 'testing') }));
-    const codes = snapshot.codes.filter(item => `${item.id} ${item.file} ${item.symbol ?? ''} ${item.contracts.join(' ')}`.toLocaleLowerCase().includes(q)).map(item => ({ key: `code:${item.id}`, title: item.symbol ?? `${item.file}:${item.line}`, detail: `实现 · ${item.file}:${item.line}`, href: contractHref(item.contracts[0] ?? '', 'implementation') }));
     const feedback = snapshot.feedback.filter(item => {
       const source = item.document.metadata.kind === 'issue' ? item.document.metadata.source : undefined;
       return [item.document.metadata.title, item.document.metadata.id, item.document.path, source?.title, source?.url, item.remote?.title, item.remote?.url]
         .filter(Boolean).join(' ').toLocaleLowerCase().includes(q);
     }).map(item => ({ key: item.document.path, title: item.document.metadata.title, detail: `反馈 · ${item.document.path}`, href: documentHref(item.document, snapshot.documents) }));
-    return [...projectDocs, ...documents, ...feedback, ...cases, ...codes].slice(0, 30);
-  }, [query, snapshot]);
+    return [...projectDocs, ...documents, ...feedback, ...cases, ...codes];
+  }, [open, query, scope, snapshot]);
   const go = (href: string) => { onOpenChange(false); setQuery(''); navigate(href); };
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent className="search-dialog"><DialogHeader><DialogTitle>全局搜索</DialogTitle><DialogDescription>搜索项目文档、Spec、Feature 内的 Use Case、测试与实现声明。</DialogDescription></DialogHeader><div className="search-box"><Search size={18} /><Input aria-label="搜索工作区" autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="名称、ID 或路径…" /></div><div className="search-results">{query && results.length === 0 && <p className="muted">{conclusive ? '没有匹配内容。' : '当前结果未显示匹配项；投影可能不完整。'}</p>}{results.map(item => <button key={item.key} onClick={() => go(item.href)}><strong>{item.title}</strong><span>{item.detail}</span></button>)}</div></DialogContent></Dialog>;
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="search-dialog">
+      <DialogHeader>
+        <DialogTitle>{scope === '全部' ? '全局搜索' : scope}</DialogTitle>
+        <DialogDescription>{scope === '全部' ? '搜索项目文档、Spec、Feature 内的 Use Case、测试与实现声明。' : `共 ${results.length} 条，选择声明查看关联合约。`}</DialogDescription>
+      </DialogHeader>
+      <div className="search-box">
+        <Search size={18} />
+        <Input aria-label="搜索工作区" autoFocus value={query} onChange={event => { setQuery(event.target.value); setLimit(30); }} placeholder="名称、ID 或路径…" />
+      </div>
+      <div className="search-results" key={query}>
+        {(query || scope !== '全部') && results.length === 0 && <p className="muted">{conclusive ? '没有匹配内容。' : '当前结果未显示匹配项；投影可能不完整。'}</p>}
+        {results.slice(0, limit).map(item => <button key={item.key} onClick={() => go(item.href)}><strong>{item.title}</strong><span>{item.detail}</span></button>)}
+        {results.length > limit && <button onClick={() => setLimit(limit + 30)}>显示更多（还有 {results.length - limit} 条）</button>}
+      </div>
+    </DialogContent>
+  </Dialog>;
 }
 
 // @concord-code
@@ -96,7 +123,19 @@ function SearchDialog({ open, onOpenChange }: { open: boolean; onOpenChange(valu
 function Shell({ initializationRequest, readBlockers }: { initializationRequest: string | null; readBlockers: ReadBlockers }) {
   useNavigationScroll();
   const { snapshot, git, dirty, notices, clearNotice, flushAutoSave, discardAutoSave } = useWorkspace();
-  const location = useLocation(); const [searchOpen, setSearchOpen] = useState(false);
+  const location = useLocation(); const [searchScope, setSearchScope] = useState<SearchScope | null>(null);
+  const [focusKey, setFocusKey] = useState<string | null>(null);
+  const trail = useMemo(() => breadcrumb(location.pathname, location.search, snapshot), [location.pathname, location.search, snapshot]);
+  const focused = trail.readable && focusKey === location.key;
+  useEffect(() => { setFocusKey(null); }, [location.key]);
+  useEffect(() => {
+    if (!focused) return;
+    const exit = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented && !document.querySelector('[role="dialog"], [role="menu"]')) setFocusKey(null);
+    };
+    window.addEventListener('keydown', exit);
+    return () => window.removeEventListener('keydown', exit);
+  }, [focused]);
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && !([currentLocation.pathname, nextLocation.pathname].every(path => path === '/writing' || path === '/terms')));
   const [saveBlocked, setSaveBlocked] = useState(false);
   useEffect(() => {
@@ -114,11 +153,10 @@ function Shell({ initializationRequest, readBlockers }: { initializationRequest:
     });
   };
   useEffect(() => { const handler = (event: BeforeUnloadEvent) => { if (dirty) event.preventDefault(); }; window.addEventListener('beforeunload', handler); return () => window.removeEventListener('beforeunload', handler); }, [dirty]);
-  useEffect(() => { const handler = (event: KeyboardEvent) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); } }; window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler); }, []);
+  useEffect(() => { const handler = (event: KeyboardEvent) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchScope('全部'); } }; window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler); }, []);
   const gitCount = git?.entries.length ?? 0;
   const project = snapshot.root.split('/').filter(Boolean).at(-1) ?? '项目工作区';
-  const trail = breadcrumb(location.pathname, location.search);
-  return <SidebarProvider>
+  return <SidebarProvider data-focused={focused}>
     <Sidebar collapsible="icon">
       <SidebarHeader>
         <div className="sidebar-brand" title={project}>
@@ -156,29 +194,53 @@ function Shell({ initializationRequest, readBlockers }: { initializationRequest:
     <SidebarInset>
       <header className="topbar">
         <SidebarTrigger aria-label="切换主侧栏"><Menu /></SidebarTrigger>
-        <div className="breadcrumb" title={trail}>{trail}</div>
-        <Button variant="outline" className="search-trigger" aria-label="搜索工作区" onClick={() => setSearchOpen(true)}>
+        <nav className="breadcrumb" aria-label="当前位置" title={trail.path}>
+          {trail.parents.map(parent => <Link key={parent.href} to={parent.href}>{parent.label}<ChevronRight size={14} /></Link>)}
+          <span aria-current="page">{trail.title}</span>
+        </nav>
+        {trail.readable && <Button variant="ghost" size="icon" aria-pressed={focused} aria-label="专注模式" title={focused ? '退出专注模式 (Esc)' : '专注模式'} onClick={() => setFocusKey(focused ? null : location.key)}>
+          {focused ? <Minimize /> : <Maximize />}
+        </Button>}
+        <Button variant="outline" className="search-trigger" aria-label="搜索工作区" onClick={() => setSearchScope('全部')}>
           <Search /><span>搜索工作区</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
         </Button>
         <ProjectionStatus />
         {dirty && <Badge variant="outline" className="dirty-badge">有未保存更改</Badge>}
         <ThemeToggle />
       </header>
-      <div className="document-workspace"><DocumentNavigation />{(location.pathname === "/feedback" || location.pathname.startsWith("/feedback/")) && <Suspense fallback={null}><FeedbackNavigation /></Suspense>}<div id="content-navigation" /><div className={`page ${stylex.props(shellStyles.page).className ?? ''}`}><WorkspaceHealthNotice />{location.pathname === '/docs' && initializationRequest && <InitializationRequest text={initializationRequest} />}<Suspense fallback={<p role="status">正在载入页面…</p>}><Routes><Route path="/" element={<Navigate to="/git" replace />} /><Route path="/overview" element={<OverviewPage />} /><Route path="/features" element={<DocumentsListPage kind="feature" />} /><Route path="/features/:id" element={<FeatureDetailPage />}><Route path="use-cases/:useCaseId" element={<UseCaseDrawer />} /></Route><Route path="/engineering" element={<DocumentsListPage kind="engineering" />} /><Route path="/engineering/:id" element={<DocumentDetailPage kind="engineering" />} /><Route path="/roadmap" element={<DocumentsListPage kind="roadmap" />} /><Route path="/roadmap/:id" element={<DocumentDetailPage kind="roadmap" />} /><Route path="/design" element={<DocumentsListPage kind="design" />} /><Route path="/design/:id" element={<DocumentDetailPage kind="design" />} /><Route path="/memory" element={<DocumentsListPage kind="memory" />} /><Route path="/memory/:id" element={<DocumentDetailPage kind="memory" />} /><Route path="/feedback" element={<FeedbackPage />} /><Route path="/feedback/:id" element={<FeedbackDetailPage />} /><Route path="/docs" element={<ProjectDocsPage />} /><Route element={<WritingPage />}><Route path="/writing" /><Route path="/terms" /></Route><Route path="/git" element={<GitPage />} /><Route path="/tools" element={<ToolsPage />} /><Route path="/settings" element={<SettingsPage />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></Suspense></div></div></SidebarInset><SearchDialog open={searchOpen} onOpenChange={setSearchOpen} /><div className="notices" aria-live="polite">{notices.map(notice => <button key={notice.id} className={`notice notice--${notice.tone}`} onClick={() => clearNotice(notice.id)}><span>{notice.text}</span><X size={16} /></button>)}</div><Dialog open={blocker.state === 'blocked' && saveBlocked}><DialogContent showCloseButton={false}><DialogHeader><DialogTitle>离开并丢弃未保存内容？</DialogTitle><DialogDescription>{(location.pathname === '/writing' || location.pathname === '/terms') ? '写作规则与术语在点击保存后写入。留在此页可继续编辑或处理冲突。'  : '自动保存未完成或失败。留在此页可处理冲突或重试。'}</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => blocker.reset?.()}>留在此页</Button><Button variant="destructive" onClick={discardAndLeave}>丢弃并离开</Button></DialogFooter></DialogContent></Dialog></SidebarProvider>;
+      <div className="document-workspace"><DocumentNavigation />{(location.pathname === "/feedback" || location.pathname.startsWith("/feedback/")) && <Suspense fallback={null}><FeedbackNavigation /></Suspense>}<div id="content-navigation" /><div className={`page ${stylex.props(shellStyles.page).className ?? ''}`}><WorkspaceHealthNotice />{location.pathname === '/docs' && initializationRequest && <InitializationRequest text={initializationRequest} />}<Suspense fallback={<p role="status">正在载入页面…</p>}><Routes><Route path="/" element={<Navigate to="/git" replace />} /><Route path="/overview" element={<OverviewPage onSearch={setSearchScope} />} /><Route path="/features" element={<DocumentsListPage kind="feature" />} /><Route path="/features/:id" element={<FeatureDetailPage />}><Route path="use-cases/:useCaseId" element={<UseCaseDrawer />} /></Route><Route path="/engineering" element={<DocumentsListPage kind="engineering" />} /><Route path="/engineering/:id" element={<DocumentDetailPage kind="engineering" />} /><Route path="/roadmap" element={<DocumentsListPage kind="roadmap" />} /><Route path="/roadmap/:id" element={<DocumentDetailPage kind="roadmap" />} /><Route path="/design" element={<DocumentsListPage kind="design" />} /><Route path="/design/:id" element={<DocumentDetailPage kind="design" />} /><Route path="/memory" element={<DocumentsListPage kind="memory" />} /><Route path="/memory/:id" element={<DocumentDetailPage kind="memory" />} /><Route path="/feedback" element={<FeedbackPage />} /><Route path="/feedback/:id" element={<FeedbackDetailPage />} /><Route path="/docs" element={<ProjectDocsPage />} /><Route element={<WritingPage />}><Route path="/writing" /><Route path="/terms" /></Route><Route path="/git" element={<GitPage />} /><Route path="/tools" element={<ToolsPage />} /><Route path="/settings" element={<SettingsPage />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></Suspense></div></div></SidebarInset><SearchDialog key={searchScope} open={searchScope !== null} scope={searchScope ?? '全部'} onOpenChange={open => { if (!open) setSearchScope(null); }} /><div className="notices" aria-live="polite">{notices.map(notice => <button key={notice.id} className={`notice notice--${notice.tone}`} onClick={() => clearNotice(notice.id)}><span>{notice.text}</span><X size={16} /></button>)}</div><Dialog open={blocker.state === 'blocked' && saveBlocked}><DialogContent showCloseButton={false}><DialogHeader><DialogTitle>离开并丢弃未保存内容？</DialogTitle><DialogDescription>{(location.pathname === '/writing' || location.pathname === '/terms') ? '写作规则与术语在点击保存后写入。留在此页可继续编辑或处理冲突。'  : '自动保存未完成或失败。留在此页可处理冲突或重试。'}</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => blocker.reset?.()}>留在此页</Button><Button variant="destructive" onClick={discardAndLeave}>丢弃并离开</Button></DialogFooter></DialogContent></Dialog></SidebarProvider>;
 }
 
 // @concord-code
 // @concord-implements docs/feature/web-workbench/architecture.md#url-与导航状态
-function breadcrumb(pathname: string, search = ''): string {
-  if (pathname === '/overview') return '项目总览';
-  if (pathname === '/git') return '未提交变更';
-  if (pathname === '/writing') return '写作';
-  if (pathname === '/terms') return '术语';
-  if (pathname === '/docs') {
-    const file = new URLSearchParams(search).get('file');
-    return file ? `文档 / ${file}` : '文档';
+function breadcrumb(pathname: string, search: string, snapshot: ReturnType<typeof useWorkspace>['snapshot']) {
+  const params = new URLSearchParams(search);
+  const file = params.get('file');
+  const parents: { href: string; label: string }[] = [];
+  const category = navigationGroups.flatMap(group => group.items).find(item => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  const labels = new Map([['/overview', '项目总览'], ['/git', '未提交变更'], ['/tools', '诊断与工具'], ['/settings', '项目设置']]);
+  const fallback = { parents, title: labels.get(pathname) ?? category?.label ?? pathname, path: pathname, readable: false };
+  if (!category) return fallback;
+  if (pathname === '/docs' && file) {
+    const page = projectDocPages(snapshot).find(item => item.path === file);
+    if (!page) return fallback;
+    return { parents: [category], title: projectDocTitle(page), path: file, readable: true };
   }
-  return pathname.split('/').filter(Boolean).map(segment => decodeURIComponent(segment)).join(' / ');
+  if (category.href === pathname) return fallback;
+  const [ownerPath = pathname] = pathname.split('/use-cases/');
+  const owner = snapshot.documents.find(doc => doc.metadata.kind !== 'use-case' && documentHref(doc, snapshot.documents) === ownerPath);
+  if (!owner) return fallback;
+  parents.push(category);
+  if (ownerPath !== pathname) {
+    const child = snapshot.documents.find(doc => doc.metadata.kind === 'use-case' && documentHref(doc, snapshot.documents) === pathname);
+    if (child) {
+      parents.push({ href: ownerPath, label: owner.metadata.title });
+      return { parents, title: child.metadata.title, path: child.path, readable: false };
+    }
+  }
+  const tab = params.get('tab');
+  const readable = owner.metadata.kind !== 'issue' && (!tab || tab === 'body' || tab === 'pages');
+  return { parents, title: owner.metadata.title, path: file ?? owner.path, readable };
 }
 
 /** Keep the workbench mounted while hiding an unreadable or identity-mismatched result. */

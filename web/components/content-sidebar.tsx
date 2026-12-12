@@ -97,6 +97,9 @@ function DirectoryLinks({ items, root, query, onNavigate }: { items: readonly Co
 export function ContentSidebar({ model, actions }: { model: ContentSidebarModel; actions?: ReactNode }) {
   const isMobile = useIsMobile();
   const [open, setOpen] = useState(false);
+  const initialWidth = model.label === 'Git 变更' ? 280 : 250;
+  const [width, setWidth] = useState(initialWidth);
+  const resize = (next: number) => setWidth(Math.max(240, Math.min(300, Math.round(next))));
   const [localQuery, setLocalQuery] = useState('');
   const query = model.filter?.value ?? localQuery;
   const setQuery = model.filter?.onChange ?? setLocalQuery;
@@ -123,5 +126,24 @@ export function ContentSidebar({ model, actions }: { model: ContentSidebarModel;
   return isMobile ? <div className="document-navigation-mobile"><Sheet open={open} onOpenChange={setOpen}>
     <SheetTrigger asChild><Button variant="outline"><List />内容导航</Button></SheetTrigger>
     <SheetContent side="left" className="document-navigation-sheet" aria-describedby={undefined}><SheetHeader><SheetTitle>{model.label} 导航</SheetTitle></SheetHeader>{content}</SheetContent>
-  </Sheet>{actions}</div> : <aside className="document-navigation" aria-label={`${model.label} 侧栏`}>{content}</aside>;
+  </Sheet>{actions}</div> : <aside className="document-navigation" aria-label={`${model.label} 侧栏`} style={{ flexBasis: width }}>
+    {content}
+    <div className="navigation-resizer" role="separator" tabIndex={0} aria-label="调整内容导航宽度" aria-orientation="vertical"
+      aria-valuemin={240} aria-valuemax={300} aria-valuenow={width} aria-valuetext={`${width} 像素`}
+      onPointerDown={event => { if (event.button === 0) event.currentTarget.setPointerCapture(event.pointerId); }}
+      onPointerMove={event => {
+        const handle = event.currentTarget;
+        if (handle.hasPointerCapture(event.pointerId) && handle.parentElement) resize(event.clientX - handle.parentElement.getBoundingClientRect().left);
+      }}
+      onDoubleClick={() => setWidth(initialWidth)}
+      onKeyDown={event => {
+        if (event.key === 'ArrowLeft') resize(width - 10);
+        else if (event.key === 'ArrowRight') resize(width + 10);
+        else if (event.key === 'Home') resize(240);
+        else if (event.key === 'End') resize(300);
+        else return;
+        event.preventDefault();
+      }}
+    />
+  </aside>;
 }

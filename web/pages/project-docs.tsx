@@ -67,11 +67,11 @@ export function ProjectDocsPage() {
     <header className="page-header">
       <p className="path-text">{selectedPath}</p>
       <div className="page-header__actions">
-        <Button asChild variant="outline" size="sm"><Link to={`/git?path=${encodeURIComponent(selectedPath)}`}><GitBranch /> 查看 Git 变更</Link></Button>
+        <Button asChild variant="outline" size="sm"><Link aria-label="查看 Git 变更" title="查看 Git 变更" to={`/git?path=${encodeURIComponent(selectedPath)}`}><GitBranch /><span className="hidden md:inline">查看 Git 变更</span></Link></Button>
         <div ref={setToolbar} className="document-editor-actions" />
       </div>
     </header>
-    <section data-testid="project-doc-preview" aria-label={selectedPath}>
+    <section data-document-body data-testid="project-doc-preview" aria-label={selectedPath}>
       {error && <div className="form-error" role="alert">{error} <Button size="sm" variant="outline" onClick={() => setAttempt(value => value + 1)}>重试</Button></div>}
       {selected?.path === selectedPath
         ? <MarkdownEditor key={selected.path} initial={selected} raw={selected.path === 'docs/taste.md'} title={title} onSaved={setSelected} toolbarTarget={toolbar} onFollowLink={follow} />

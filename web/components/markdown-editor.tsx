@@ -256,7 +256,7 @@ export function MarkdownEditor({ initial, source = false, raw = false, title, so
   />;
   const toolbarActions = <div className="toolbar-actions">
     {external && <Button variant="outline" size="sm" onClick={() => setCompareOpen(true)}><GitCompareArrows /> 外部变更</Button>}
-    <Button variant="outline" size="sm" onClick={() => void reload()} disabled={saving}><RefreshCw /> 重新载入</Button>
+    <Button variant="outline" size="sm" aria-label="重新载入" title="重新载入" onClick={() => void reload()} disabled={saving}><RefreshCw /><span className="hidden md:inline">重新载入</span></Button>
     <span role="status">{autoSave.status}</span>
     {autoSave.error && <Button variant="outline" size="sm" onClick={() => { void autoSave.flush().catch(() => undefined); }}>重试保存</Button>}
   </div>;

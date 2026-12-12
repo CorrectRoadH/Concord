@@ -87,9 +87,9 @@ const documentStyles = stylex.create({
     alignItems: { default: "center", "@media (max-width: 760px)": "stretch" },
     flexDirection: { default: "row", "@media (max-width: 760px)": "column" },
     justifyContent: "space-between",
-    gap: 10,
+    gap: 8,
     marginInline: -4,
-    marginBottom: 8,
+    marginBottom: { default: 8, "@media (max-width: 767px)": 0 },
     padding: 4,
     backgroundColor: "var(--background)",
   },
@@ -537,7 +537,7 @@ function DocumentLayout({
   return (
     <>
       <Tabs value={tab} onValueChange={value => { if (value !== tab) update({ tab: value, source: null, sourceLine: null, sourceEndLine: null }) }} {...stylex.props(documentStyles.detailRoot)}>
-        <div data-testid="document-header" {...stylex.props(documentStyles.tabsHeader)}>
+        <div data-document-header data-testid="document-header" {...stylex.props(documentStyles.tabsHeader)}>
           <TabsList aria-label="文档详情" {...stylex.props(documentStyles.tabsList)}>
             <TabsTrigger value="body">正文</TabsTrigger>
             {extra && <TabsTrigger value="use-cases">Use Cases</TabsTrigger>}
@@ -549,7 +549,7 @@ function DocumentLayout({
             {relatedContent && <TabsTrigger value="related">来源与关联</TabsTrigger>}
           </TabsList>
           {!background && <div className="button-row">
-            <Button asChild variant="outline" size="sm"><Link to={`/git?path=${encodeURIComponent(document.path)}`}><GitBranch /> 查看 Git 变更</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link aria-label="查看 Git 变更" title="查看 Git 变更" to={`/git?path=${encodeURIComponent(document.path)}`}><GitBranch /><span className="hidden md:inline">查看 Git 变更</span></Link></Button>
             <div ref={setEditorToolbar} className="document-editor-actions" />
           </div>}
         </div>
@@ -654,7 +654,7 @@ function DocumentFiles({
   )
   const showPathList = allowed || pages.length > 0
   return (
-    <div {...stylex.props(documentStyles.treeContainer)}>
+    <div data-document-body {...stylex.props(documentStyles.treeContainer)}>
     <div ref={layoutRef} {...stylex.props(documentStyles.fileLayout, !showPathList && documentStyles.singleFileLayout)}>
       {showPathList && <aside ref={treeRef} data-testid="document-file-tree" {...stylex.props(documentStyles.pathList)}>
         <button type="button" aria-expanded={fileListOpen} aria-controls={fileListId} aria-label="文件" title={selectedPath.slice(ownerDirectory.length)} {...stylex.props(documentStyles.treeDisclosure)} onClick={() => setFileListOpen(current => !current)}>
