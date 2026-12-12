@@ -14,7 +14,7 @@ function savedTheme(): Theme | null {
 function applyTheme(theme: Theme): void {
   document.documentElement.classList.toggle('dark', theme === 'dark');
   document.documentElement.dataset.theme = theme;
-  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#11191b' : '#f7f5ef');
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')?.setAttribute('content', theme === 'dark' ? '#11191b' : '#f8fafb');
 }
 
 export function initializeTheme(): Theme {
@@ -50,7 +50,7 @@ export function ThemeToggle() {
 
   const next = theme === 'light' ? 'dark' : 'light';
   const label = `切换至${next === 'dark' ? '深色' : '浅色'}主题`;
-  return <Button type="button" variant="outline" size="icon" className="theme-toggle" aria-label={label} title={label} onClick={() => {
+  return <Button type="button" variant="ghost" size="icon" className="theme-toggle" aria-label={label} title={label} onClick={() => {
     window.localStorage.setItem(storageKey, next);
     applyTheme(next);
     setTheme(next);

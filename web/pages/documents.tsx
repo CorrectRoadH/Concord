@@ -87,9 +87,9 @@ const documentStyles = stylex.create({
     alignItems: { default: "center", "@media (max-width: 760px)": "stretch" },
     flexDirection: { default: "row", "@media (max-width: 760px)": "column" },
     justifyContent: "space-between",
-    gap: 16,
+    gap: 10,
     marginInline: -4,
-    marginBottom: 16,
+    marginBottom: 8,
     padding: 4,
     backgroundColor: "var(--background)",
   },
@@ -99,7 +99,7 @@ const documentStyles = stylex.create({
     display: "grid",
     gridTemplateColumns: { default: "minmax(200px, 240px) minmax(0, 1fr)", "@container package-files (width < 960px)": "minmax(0, 1fr)" },
     alignItems: "start",
-    gap: 16,
+    gap: { default: 16, "@container package-files (width < 960px)": 8 },
     // Keep the sticky tree supported even when the next file is short.
     minHeight: { default: "calc(100svh - 76px)", "@container package-files (width < 960px)": 0 },
   },
@@ -251,7 +251,7 @@ export function CreateDocument({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant={kind === "use-case" ? "outline" : "default"}>
+        <Button variant="outline" size="sm">
           <Plus /> 新建 {humanKind(kind)}
         </Button>
       </DialogTrigger>

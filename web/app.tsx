@@ -1,5 +1,5 @@
 import {
-  Activity, BookOpen, Boxes, Brain, ClipboardCheck, Code2, FlaskConical,
+  Activity, BookOpen, BookA, Boxes, Brain, ClipboardCheck, Code2, FlaskConical,
   GitBranch, Home, Layers3, Map, Menu, MessageSquareText, PanelTop, Search, Settings, Shapes, SpellCheck, X,
 } from 'lucide-react';
 import * as stylex from '@stylexjs/stylex';
@@ -42,18 +42,22 @@ import {
   SidebarProvider, SidebarRail, SidebarTrigger,
 } from './components/ui/sidebar.tsx';
 
-const nav = [
-  { href: '/git', label: 'Git 变更', icon: GitBranch },
-  { href: '/overview', label: '总览', icon: Home },
-  { href: '/docs', label: '文档', icon: BookOpen },
-  { href: '/writing', label: '写作', icon: SpellCheck },
-  { href: '/terms', label: '术语', icon: BookOpen },
-  { href: '/features', label: 'Feature', icon: Shapes },
-  { href: '/engineering', label: 'Engineering', icon: Boxes },
-  { href: '/roadmap', label: 'Roadmap', icon: Map },
-  { href: '/design', label: 'Design', icon: Layers3 },
-  { href: '/memory', label: 'Memory', icon: Brain },
-  { href: '/feedback', label: '反馈', icon: MessageSquareText },
+const navigationGroups = [
+  { label: '工作区', items: [
+    { href: '/git', label: 'Git 变更', icon: GitBranch },
+    { href: '/overview', label: '总览', icon: Home },
+    { href: '/docs', label: '文档', icon: BookOpen },
+    { href: '/memory', label: 'Memory', icon: Brain },
+    { href: '/feedback', label: '反馈', icon: MessageSquareText },
+  ] },
+  { label: '项目规范', items: [
+    { href: '/features', label: 'Feature', icon: Shapes },
+    { href: '/engineering', label: 'Engineering', icon: Boxes },
+    { href: '/roadmap', label: 'Roadmap', icon: Map },
+    { href: '/design', label: 'Design', icon: Layers3 },
+    { href: '/writing', label: '写作', icon: SpellCheck },
+    { href: '/terms', label: '术语', icon: BookA },
+  ] },
 ];
 
 const shellStyles = stylex.create({
@@ -112,7 +116,55 @@ function Shell({ initializationRequest, readBlockers }: { initializationRequest:
   useEffect(() => { const handler = (event: BeforeUnloadEvent) => { if (dirty) event.preventDefault(); }; window.addEventListener('beforeunload', handler); return () => window.removeEventListener('beforeunload', handler); }, [dirty]);
   useEffect(() => { const handler = (event: KeyboardEvent) => { if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); } }; window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler); }, []);
   const gitCount = git?.entries.length ?? 0;
-  return <SidebarProvider><Sidebar collapsible="icon"><SidebarHeader><div className="sidebar-brand"><div className="brand-mark brand-mark--small">C</div><div><strong>Concord</strong><span>{snapshot.root.split('/').filter(Boolean).at(-1) ?? '项目工作区'}</span></div></div></SidebarHeader><SidebarContent><SidebarGroup><SidebarGroupLabel>工作区</SidebarGroupLabel><SidebarMenu>{nav.map(item => { const Icon = item.icon; const active = item.href === '/' ? location.pathname === '/' : location.pathname.startsWith(item.href); return <SidebarMenuItem key={item.href}><SidebarMenuButton asChild isActive={active} tooltip={item.label}><CloseMobileOnNavigate href={item.href}><Icon /><span>{item.label}</span></CloseMobileOnNavigate></SidebarMenuButton>{item.href === '/git' && gitCount > 0 && <SidebarMenuBadge>{gitCount}</SidebarMenuBadge>}</SidebarMenuItem>; })}</SidebarMenu></SidebarGroup></SidebarContent><SidebarFooter><SidebarMenu><SidebarMenuItem><SidebarMenuButton asChild isActive={location.pathname.startsWith('/tools')} tooltip="诊断与工具"><CloseMobileOnNavigate href="/tools"><PanelTop /><span>诊断与工具</span></CloseMobileOnNavigate></SidebarMenuButton></SidebarMenuItem><SidebarMenuItem><SidebarMenuButton asChild isActive={location.pathname.startsWith('/settings')} tooltip="项目设置"><CloseMobileOnNavigate href="/settings"><Settings /><span>项目设置</span></CloseMobileOnNavigate></SidebarMenuButton></SidebarMenuItem></SidebarMenu></SidebarFooter><SidebarRail /></Sidebar><SidebarInset><header className="topbar"><SidebarTrigger><Menu /></SidebarTrigger><div className="breadcrumb">{breadcrumb(location.pathname, location.search)}</div><Button variant="outline" className="search-trigger" onClick={() => setSearchOpen(true)}><Search /><span>搜索工作区</span><kbd>⌘ K</kbd></Button><ProjectionStatus />{dirty && <Badge variant="outline" className="dirty-badge">有未保存更改</Badge>}</header><div className="document-workspace"><DocumentNavigation />{(location.pathname === "/feedback" || location.pathname.startsWith("/feedback/")) && <Suspense fallback={null}><FeedbackNavigation /></Suspense>}<div id="content-navigation" /><div className={`page ${stylex.props(shellStyles.page).className ?? ''}`}><WorkspaceHealthNotice />{location.pathname === '/docs' && initializationRequest && <InitializationRequest text={initializationRequest} />}<Suspense fallback={<p role="status">正在载入页面…</p>}><Routes><Route path="/" element={<Navigate to="/git" replace />} /><Route path="/overview" element={<OverviewPage />} /><Route path="/features" element={<DocumentsListPage kind="feature" />} /><Route path="/features/:id" element={<FeatureDetailPage />}><Route path="use-cases/:useCaseId" element={<UseCaseDrawer />} /></Route><Route path="/engineering" element={<DocumentsListPage kind="engineering" />} /><Route path="/engineering/:id" element={<DocumentDetailPage kind="engineering" />} /><Route path="/roadmap" element={<DocumentsListPage kind="roadmap" />} /><Route path="/roadmap/:id" element={<DocumentDetailPage kind="roadmap" />} /><Route path="/design" element={<DocumentsListPage kind="design" />} /><Route path="/design/:id" element={<DocumentDetailPage kind="design" />} /><Route path="/memory" element={<DocumentsListPage kind="memory" />} /><Route path="/memory/:id" element={<DocumentDetailPage kind="memory" />} /><Route path="/feedback" element={<FeedbackPage />} /><Route path="/feedback/:id" element={<FeedbackDetailPage />} /><Route path="/docs" element={<ProjectDocsPage />} /><Route element={<WritingPage />}><Route path="/writing" /><Route path="/terms" /></Route><Route path="/git" element={<GitPage />} /><Route path="/tools" element={<ToolsPage />} /><Route path="/settings" element={<SettingsPage />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></Suspense></div></div></SidebarInset><SearchDialog open={searchOpen} onOpenChange={setSearchOpen} /><div className="notices" aria-live="polite">{notices.map(notice => <button key={notice.id} className={`notice notice--${notice.tone}`} onClick={() => clearNotice(notice.id)}><span>{notice.text}</span><X size={16} /></button>)}</div><Dialog open={blocker.state === 'blocked' && saveBlocked}><DialogContent showCloseButton={false}><DialogHeader><DialogTitle>离开并丢弃未保存内容？</DialogTitle><DialogDescription>{(location.pathname === '/writing' || location.pathname === '/terms') ? '写作规则与术语在点击保存后写入。留在此页可继续编辑或处理冲突。'  : '自动保存未完成或失败。留在此页可处理冲突或重试。'}</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => blocker.reset?.()}>留在此页</Button><Button variant="destructive" onClick={discardAndLeave}>丢弃并离开</Button></DialogFooter></DialogContent></Dialog></SidebarProvider>;
+  const project = snapshot.root.split('/').filter(Boolean).at(-1) ?? '项目工作区';
+  const trail = breadcrumb(location.pathname, location.search);
+  return <SidebarProvider>
+    <Sidebar collapsible="icon">
+      <SidebarHeader>
+        <div className="sidebar-brand" title={project}>
+          <div className="brand-mark brand-mark--small" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" strokeLinecap="round">
+              <path d="M19 6.5 12 2.5 4 7v10l8 4.5 7-4" />
+              <path d="m18.5 11-6.5-3.7-4 2.3v4.8l4 2.3 6.5-3.7" />
+            </svg>
+          </div>
+          <div><strong>Concord</strong><span>{project}</span></div>
+        </div>
+      </SidebarHeader>
+      <SidebarContent>
+        {navigationGroups.map(group => <SidebarGroup key={group.label}>
+          <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+          <SidebarMenu>{group.items.map(({ href, label, icon: Icon }) => {
+            const active = location.pathname === href || location.pathname.startsWith(`${href}/`);
+            return <SidebarMenuItem key={href}>
+              <SidebarMenuButton asChild isActive={active} tooltip={label}>
+                <CloseMobileOnNavigate href={href} aria-current={active ? 'page' : undefined}><Icon /><span>{label}</span></CloseMobileOnNavigate>
+              </SidebarMenuButton>
+              {href === '/git' && gitCount > 0 && <SidebarMenuBadge>{gitCount}</SidebarMenuBadge>}
+            </SidebarMenuItem>;
+          })}</SidebarMenu>
+        </SidebarGroup>)}
+      </SidebarContent>
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem><SidebarMenuButton asChild isActive={location.pathname.startsWith('/tools')} tooltip="诊断与工具"><CloseMobileOnNavigate href="/tools"><PanelTop /><span>诊断与工具</span></CloseMobileOnNavigate></SidebarMenuButton></SidebarMenuItem>
+          <SidebarMenuItem><SidebarMenuButton asChild isActive={location.pathname.startsWith('/settings')} tooltip="项目设置"><CloseMobileOnNavigate href="/settings"><Settings /><span>项目设置</span></CloseMobileOnNavigate></SidebarMenuButton></SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
+      <SidebarRail />
+    </Sidebar>
+    <SidebarInset>
+      <header className="topbar">
+        <SidebarTrigger aria-label="切换主侧栏"><Menu /></SidebarTrigger>
+        <div className="breadcrumb" title={trail}>{trail}</div>
+        <Button variant="outline" className="search-trigger" aria-label="搜索工作区" onClick={() => setSearchOpen(true)}>
+          <Search /><span>搜索工作区</span><kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'}</kbd>
+        </Button>
+        <ProjectionStatus />
+        {dirty && <Badge variant="outline" className="dirty-badge">有未保存更改</Badge>}
+        <ThemeToggle />
+      </header>
+      <div className="document-workspace"><DocumentNavigation />{(location.pathname === "/feedback" || location.pathname.startsWith("/feedback/")) && <Suspense fallback={null}><FeedbackNavigation /></Suspense>}<div id="content-navigation" /><div className={`page ${stylex.props(shellStyles.page).className ?? ''}`}><WorkspaceHealthNotice />{location.pathname === '/docs' && initializationRequest && <InitializationRequest text={initializationRequest} />}<Suspense fallback={<p role="status">正在载入页面…</p>}><Routes><Route path="/" element={<Navigate to="/git" replace />} /><Route path="/overview" element={<OverviewPage />} /><Route path="/features" element={<DocumentsListPage kind="feature" />} /><Route path="/features/:id" element={<FeatureDetailPage />}><Route path="use-cases/:useCaseId" element={<UseCaseDrawer />} /></Route><Route path="/engineering" element={<DocumentsListPage kind="engineering" />} /><Route path="/engineering/:id" element={<DocumentDetailPage kind="engineering" />} /><Route path="/roadmap" element={<DocumentsListPage kind="roadmap" />} /><Route path="/roadmap/:id" element={<DocumentDetailPage kind="roadmap" />} /><Route path="/design" element={<DocumentsListPage kind="design" />} /><Route path="/design/:id" element={<DocumentDetailPage kind="design" />} /><Route path="/memory" element={<DocumentsListPage kind="memory" />} /><Route path="/memory/:id" element={<DocumentDetailPage kind="memory" />} /><Route path="/feedback" element={<FeedbackPage />} /><Route path="/feedback/:id" element={<FeedbackDetailPage />} /><Route path="/docs" element={<ProjectDocsPage />} /><Route element={<WritingPage />}><Route path="/writing" /><Route path="/terms" /></Route><Route path="/git" element={<GitPage />} /><Route path="/tools" element={<ToolsPage />} /><Route path="/settings" element={<SettingsPage />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes></Suspense></div></div></SidebarInset><SearchDialog open={searchOpen} onOpenChange={setSearchOpen} /><div className="notices" aria-live="polite">{notices.map(notice => <button key={notice.id} className={`notice notice--${notice.tone}`} onClick={() => clearNotice(notice.id)}><span>{notice.text}</span><X size={16} /></button>)}</div><Dialog open={blocker.state === 'blocked' && saveBlocked}><DialogContent showCloseButton={false}><DialogHeader><DialogTitle>离开并丢弃未保存内容？</DialogTitle><DialogDescription>{(location.pathname === '/writing' || location.pathname === '/terms') ? '写作规则与术语在点击保存后写入。留在此页可继续编辑或处理冲突。'  : '自动保存未完成或失败。留在此页可处理冲突或重试。'}</DialogDescription></DialogHeader><DialogFooter><Button variant="outline" onClick={() => blocker.reset?.()}>留在此页</Button><Button variant="destructive" onClick={discardAndLeave}>丢弃并离开</Button></DialogFooter></DialogContent></Dialog></SidebarProvider>;
 }
 
 // @concord-code
@@ -297,5 +349,5 @@ export function App({ readBlockers }: { readBlockers: ReadBlockers }) {
     <Button disabled={initializing} onClick={() => void initializeProject()}>{initializing ? '正在初始化…' : '初始化 Concord'}</Button>
     {initializationError && <p role="alert">{initializationError}</p>}
   </section></main>;
-  return <WorkspaceProvider initial={data} api={api}><WorkspaceGate><ThemeToggle /><Shell initializationRequest={initializationRequest} readBlockers={readBlockers} /></WorkspaceGate></WorkspaceProvider>;
+  return <WorkspaceProvider initial={data} api={api}><WorkspaceGate><Shell initializationRequest={initializationRequest} readBlockers={readBlockers} /></WorkspaceGate></WorkspaceProvider>;
 }
