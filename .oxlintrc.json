@@ -1,4 +1,10 @@
 {
+  "jsPlugins": [
+    {
+      "name": "landmines",
+      "specifier": "@interfere/landmines"
+    }
+  ],
   "plugins": [
     "import",
     "typescript",
@@ -20,6 +26,21 @@
       {
         "prefer": "type-imports"
       }
+    ],
+    "landmines/no-silent-catch": [
+      "error",
+      {
+        "allow": {
+          "src/entry/http/view-server.ts": 1,
+          "web/components/implementation-panel.tsx": 1,
+          "web/components/markdown-editor.tsx": 3,
+          "web/hooks/use-auto-save.ts": 1,
+          "web/pages/documents.tsx": 1,
+          "web/pages/feedback.tsx": 1,
+          "web/pages/operations.tsx": 1,
+          "web/pages/settings.tsx": 4
+        }
+      }
     ]
   },
   "overrides": [
@@ -30,6 +51,89 @@
       ],
       "rules": {
         "import/no-default-export": "off"
+      }
+    },
+    {
+      "files": [
+        "test/**/*.ts",
+        "test/**/*.tsx"
+      ],
+      "rules": {
+        "landmines/no-conditional-expect": "error",
+        "landmines/no-elapsed-time-bound": "error",
+        "landmines/no-fixed-sleep": "error",
+        "landmines/no-flake-masking": [
+          "error",
+          {
+            "allow": {
+              "test/cli/command-server-socket-timeout.test.ts": 1,
+              "test/cli/workflow-skills-2.test.ts": 4,
+              "test/cli/workflow-skills.test.ts": 2,
+              "test/domain/issue-remote-deadline.test.ts": 1,
+              "test/domain/trace-gap-issues.test.ts": 1,
+              "test/domain/typescript-host.test.ts": 1,
+              "test/process/build-cache-fixture.ts": 1,
+              "test/process/cache-busy-native-run.test.ts": 1,
+              "test/process/cli-fixture-cleanup.test.ts": 1,
+              "test/process/derivation-submit-failure.test.ts": 1,
+              "test/process/diagnostic-refresh-isolation.test.ts": 1,
+              "test/process/editor-lsp-2.test.ts": 1,
+              "test/process/editor-lsp-3.test.ts": 3,
+              "test/process/editor-lsp-4.test.ts": 1,
+              "test/process/editor-lsp-5.test.ts": 1,
+              "test/process/editor-lsp-versions.test.ts": 1,
+              "test/process/editor-lsp.test.ts": 2,
+              "test/process/herdr-mod-benchmark-boundary.test.ts": 1,
+              "test/process/herdr-mod-wait.test.ts": 1,
+              "test/process/herdr-mod-workflow.test.ts": 1,
+              "test/process/herdr-mod.test.ts": 1,
+              "test/process/herdr-remote-service.test.ts": 3,
+              "test/process/herdr-writing-guide.test.ts": 1,
+              "test/process/install-script-failure.test.ts": 1,
+              "test/process/install-script-link.test.ts": 1,
+              "test/process/install-script-server-stop.test.ts": 1,
+              "test/process/install-script-tags.test.ts": 1,
+              "test/process/install-script.test.ts": 1,
+              "test/process/live-journal-read-late.test.ts": 1,
+              "test/process/live-journal-read.test.ts": 1,
+              "test/process/observation-release-artifacts.test.ts": 1,
+              "test/process/shared-workspace-readers.test.ts": 1,
+              "test/process/source-web-cache.test.ts": 3,
+              "test/process/workspace-cache-bridge.test.ts": 1,
+              "test/process/workspace-client-write-failure.test.ts": 1,
+              "test/process/workspace-computation.test.ts": 4,
+              "test/process/workspace-disconnected-shutdown.test.ts": 1,
+              "test/process/workspace-listener-shutdown.test.ts": 1,
+              "test/process/workspace-operation-authority.test.ts": 1,
+              "test/process/workspace-operation-lifecycle.test.ts": 2,
+              "test/process/workspace-query-cli-ownership.test.ts": 3,
+              "test/process/workspace-query-cli.test.ts": 2,
+              "test/process/workspace-refresh-isolation.test.ts": 1,
+              "test/process/workspace-server-handoff.test.ts": 4,
+              "test/process/workspace-server-lifecycle.test.ts": 6,
+              "test/process/workspace-server-native.test.ts": 1,
+              "test/process/workspace-server-operations.test.ts": 3,
+              "test/process/workspace-server-shutdown.test.ts": 2,
+              "test/process/workspace-server.test.ts": 2,
+              "test/process/workspace-source-reuse.test.ts": 1,
+              "test/process/workspace-stale-record.test.ts": 3,
+              "test/process/workspace-stop-recovery.test.ts": 2
+            }
+          }
+        ],
+        "landmines/no-parameter-branch": "error",
+        "landmines/no-shared-signal": "error",
+        "landmines/no-unsignaled-poll": [
+          "error",
+          {
+            "allow": {
+              "test/process/asynchronous-projections-4.test.ts": 2,
+              "test/process/cli-export-signal.test.ts": 1,
+              "test/process/view-projection-recovery.test.ts": 1,
+              "test/support/asynchronous-projections-fixture.ts": 3
+            }
+          }
+        ]
       }
     }
   ]
