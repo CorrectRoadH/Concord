@@ -257,17 +257,17 @@ function ConfigurationEditor({ initial, digest }: { initial: ProjectConfig; dige
                 <Field label="Memory 存储" hint="切换不会复制或删除已有记录。">
                   <Select value={draft.memory?.provider ?? "local"} onValueChange={value => change({ ...draft, memory: value === "local"
                     ? { provider: "local" }
-                    : { provider: "nmem", service: "", spaceId: "", projectLabel: "" } })}>
+                    : { provider: "nmem", spaceId: "", projectLabel: "" } })}>
                     <SelectTrigger aria-label="Memory 存储"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectItem value="local">本地 Markdown</SelectItem><SelectItem value="nmem">Nowledge Mem</SelectItem></SelectContent>
                   </Select>
                 </Field>
                 {draft.memory?.provider === "nmem" && <>
-                  <p className="muted">服务地址与授权通过本机 CONCORD_NMEM 设置。请在 nmem 中维护记录。</p>
-                  {(["service", "spaceId", "projectLabel"] as const).map(key => {
+                  <p className="muted">使用运行 Concord 的系统 nmem CLI 已配置的连接和登录状态。</p>
+                  {(["spaceId", "projectLabel"] as const).map(key => {
                     const memory = draft.memory
                     if (memory?.provider !== "nmem") return null
-                    const label = { service: "服务标识", spaceId: "Space ID", projectLabel: "项目标签" }[key]
+                    const label = { spaceId: "Space ID", projectLabel: "项目标签" }[key]
                     return <Field key={key} label={label}><Input aria-label={label} required value={memory[key]}
                       onChange={event => change({ ...draft, memory: { ...memory, [key]: event.target.value } })} /></Field>
                   })}

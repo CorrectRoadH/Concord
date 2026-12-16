@@ -4,7 +4,7 @@ Memory 保存开发中可复用的经验：测量结论、根因、踩过的坑�
 
 ## 先确认项目选择
 
-查看 `concord config show`。若 memory.provider 为 nmem，仅用 `concord memory search "关键词"` 与 `concord memory show <id>`，用返回的 nmem 引用关联 Issue。维护记录时使用原生 nmem，同一 spaceId 与 projectLabel 必须保留。未授权或不可用时报告错误，不改用本地文件。下文仅用于 local。
+查看 `concord config show`。若 memory.provider 为 nmem，复用系统 nmem CLI 的登录与连接。用 `nmem status` 检查连接，用 `concord memory search "关键词"` 与 `concord memory show <id>`，用返回的 nmem 引用关联 Issue。维护记录时使用原生 nmem，同一 spaceId 与 projectLabel 必须保留。未授权或不可用时报告错误，不改用本地文件。下文仅用于 local。
 
 ## 字段
 

@@ -8,20 +8,19 @@ Memory 只保存可复用的经验，Issue 只保存还要处理的问题，Spec
 
 ## Nowledge Mem {#nmem}
 
-在 `concord.config.ts` 中指定 `memory: { provider: "nmem", service: "team", spaceId: "engineering", projectLabel: "concord" }`。省略或指定 `{ provider: "local" }` 时使用下文的本地流程。拒绝数组和混用字段。切换不迁移、不双写、不回退。
+在 `concord.config.ts` 中指定 `memory: { provider: "nmem", spaceId: "engineering", projectLabel: "concord" }`。省略或指定 `{ provider: "local" }` 时使用下文的本地流程。拒绝数组和混用字段。切换不迁移、不双写、不回退。
 
-仅在可信项目上，由启动 CLI 或工作台的用户在本机设置环境变量。root 为真实项目根目录，apiUrl 为已授权的 HTTPS 服务或本机回环 HTTP 地址。仓库不能选择可执行程序、地址或凭据。
+Concord 从系统 PATH 查找 nmem CLI，复用运行 Concord 的用户已有的连接和登录状态。用 `nmem status` 确认当前连接。仓库只能选择 Space 和项目标签，不能指定可执行程序、服务地址或凭据。
 
 ```sh
-export CONCORD_NMEM='{"root":"/work/app","service":"team","spaceId":"engineering","projectLabel":"concord","apiUrl":"https://mem.example.org"}'
 concord memory search "token"
 concord memory show 00000000-0000-4000-8000-000000000001
-concord issue link retry --role root-cause nmem:team:engineering:00000000-0000-4000-8000-000000000001
+concord issue link retry --role root-cause nmem:engineering:00000000-0000-4000-8000-000000000001
 ```
 
 工作台没有独立用户认证。启用 nmem 后，仅向获准读取该项目记忆的用户开放工作台。
 
-CLI 和工作台只在显式查询或关联时调用本机 nmem。搜索固定 Space ID 和项目标签，按相关性最多返回十条。按 ID 读取固定 Space ID。逐条验证 Space、标签与身份，任一不符、授权不匹配、CLI 不可用、超时或响应异常时整次失败。标签只筛选，权限由服务控制。只发送查询或 ID，不发送项目正文，不持久化查询结果。
+CLI 和工作台只在显式查询或关联时调用本机 nmem。搜索固定 Space ID 和项目标签，按相关性最多返回十条。按 ID 读取固定 Space ID。nmem 的搜索可能返回相似标签，只展示完整标签匹配的候选项，忽略大小写。跨 Space、标签缺失、按 ID 读取时身份或标签不符、授权错误、CLI 不可用、超时或响应异常时整次失败。标签只筛选，权限由服务控制。只发送查询或 ID，不发送项目正文，不持久化查询结果。
 
 使用 nmem 原生工具在同一 Space 下带项目标签维护记录。全量 list、new memory 和 memory link 报能力不支持。旧文件仍可直接维护，仍参与离线检查。新关联在写入前核实归属并复核配置。切回 local 或更换 Space 后仍保留旧引用。check 只校验格式，trace 标记远端存在性未验证，解绑和关闭只操作本地关系。
 

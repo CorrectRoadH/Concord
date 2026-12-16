@@ -57,9 +57,9 @@ export const Strings = Schema.Array(Text);
 // @concord-implements docs/feature/project-onboarding/use-case/maintain-project-config.md
 export const TemplatePageSchema = Schema.Literals(['library', 'cli', 'api', 'format', 'ui', 'performance', 'architecture', 'data-model', 'use-case']);
 export const MemoryKey = Text.check(Schema.isPattern(/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u));
-export const NmemTarget = Text.check(Schema.isPattern(/^nmem:(?:[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}:){2}[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u));
+export const NmemTarget = Text.check(Schema.isPattern(/^nmem:(?:[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}:){1,2}[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u));
 export const NmemConfig = Schema.Struct({
-  provider: Schema.Literal('nmem'), service: MemoryKey, spaceId: MemoryKey,
+  provider: Schema.Literal('nmem'), spaceId: MemoryKey,
   projectLabel: Text.check(Schema.isTrimmed(), Schema.isMaxLength(128), Schema.isPattern(/^[^\0\r\n]+$/u)),
 });
 export const ProjectSchema = Schema.Struct({

@@ -897,7 +897,7 @@ function LifecycleActions({ document }: { document: WorkspaceDocument }) {
         )}
         {metadata.kind === "issue" && (
           <>
-            <Field label="关联 Memory"><Input placeholder={snapshot.project?.memory?.provider === "nmem" ? "nmem:service:space:id" : "memory/example.md"} aria-label="关联 Memory" value={target} onChange={(event) => setTarget(event.target.value)} /></Field>
+            <Field label="关联 Memory"><Input placeholder={snapshot.project?.memory?.provider === "nmem" ? "nmem:space:id" : "memory/example.md"} aria-label="关联 Memory" value={target} onChange={(event) => setTarget(event.target.value)} /></Field>
             <Button variant="outline" disabled={pending} onClick={() => invoke({ action: "issue.link", id: metadata.id, memory: target }, "Issue 已关联 Memory。") }><Link2 data-icon="inline-start" />关联 Memory</Button>
             <Field label="关闭理由"><Textarea aria-label="Issue 关闭理由" value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
             <Button disabled={pending || !reason.trim()} onClick={() => invoke({ action: "issue.close", id: metadata.id, reason }, "Issue 已关闭。")}>关闭草稿</Button>
