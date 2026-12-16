@@ -6,12 +6,18 @@ import { fromMarkdown, markdownBody, ConcordError, parseReference, digest, inRep
 import { CONTRACT_KINDS, changed, loadDocuments, readDocumentReference, readDocumentSelector } from '../documents/index.ts';
 import type { Nodes } from 'mdast';
 
-export async function linkIssue(repo: Repository, selector: string, reference: string, dryRun = false, role: IssueRelation['role'] = 'investigation'): Promise<MutationReceipt> {
+export async function linkIssue(repo: Repository, selector: string, reference: string, dryRun = false, role: IssueRelation['role'] = 'investigation', verified?: { readonly target: string; readonly configDigest: string }): Promise<MutationReceipt> {
   return (await inRepositorySnapshot(repo, async () => {
     const record = readDocumentSelector(repo, selector, 'issue');
     if (record.metadata.kind !== 'issue') throw new ConcordError('InvalidDocumentKind', selector);
-    const target = readDocumentReference(repo, reference, role === 'related' ? ['issue'] : role === 'spec' ? CONTRACT_KINDS : ['memory']);
-    if (role === 'related' && target.path === record.path) throw new ConcordError('InvalidReferenceTarget', 'related requires another Issue');
+    if (reference.startsWith('nmem:')) {
+      if (role !== 'investigation' && role !== 'root-cause') throw new ConcordError('InvalidReferenceTarget', 'Only investigation and root-cause can reference nmem');
+      if (repo.config.memory?.provider !== 'nmem' || verified?.target !== reference || verified.configDigest !== repo.configSnapshot.digest) throw new ConcordError('MemoryVerificationRequired', 'Verify the remote memory against the current configuration before linking.');
+    } else {
+      if (repo.config.memory?.provider === 'nmem' && (role === 'investigation' || role === 'root-cause')) throw new ConcordError('InvalidReferenceTarget', 'Use the nmem reference returned by memory search.');
+      const target = readDocumentReference(repo, reference, role === 'related' ? ['issue'] : role === 'spec' ? CONTRACT_KINDS : ['memory']);
+      if (role === 'related' && target.path === record.path) throw new ConcordError('InvalidReferenceTarget', 'related requires another Issue');
+    }
     const canonical = parseReference(reference).ref;
     if (record.metadata.relations.some(item => item.role === role && item.target === canonical)) throw new ConcordError('DuplicateLink', `${role}: ${canonical}`);
     return (await changed(repo, 'link-issue', record, { ...record.metadata, relations: [...record.metadata.relations, { role, target: canonical }] }, record.body, dryRun));

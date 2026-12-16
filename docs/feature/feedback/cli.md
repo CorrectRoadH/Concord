@@ -22,7 +22,7 @@ concord issue close <id> --reason "调查结论"
 concord feedback connection remove product-github
 ```
 
-`feedback sync` 明确读取一个连接的当前范围；`feedback import` 只导入连接范围内指定 URL。首次完整同步成功时绑定范围 ID。`--dry-run` 检查规划但不写文档和缓存；读取远端本身仍需要凭据与网络。
+`feedback sync --connection <id>` 明确读取一个连接的当前范围；`feedback import` 只导入连接范围内指定 URL。首次完整同步成功时绑定范围 ID。`--dry-run` 检查规划但不写文档和缓存；读取远端本身仍需要凭据与网络。
 
 `--transport gh` 不接受 `--credential-env`；Concord 不导出 CLI 的 token。先在运行 Concord 的机器上完成 `gh auth login`，再保存项目连接。`feedback connection check <id>` 只检测 gh 连接的指定仓库访问与既有绑定，不导入反馈、不提前绑定、不保存账号列表。缺失工具、未登录或无访问权限分别报告，不自动退回 API。
 
@@ -66,3 +66,7 @@ Issue 文件可以直接编辑与删除；删除后 `check` 报告指向它的�
 `concord issue` 是执行必要步骤的本地 Issue 助手：`close`（删除 Issue，fixed 时先核验）、`link`、`unlink`，见[本地 Issue](use-case/manage-local-observations.md)。远端写入只经 [remote preview 与 remote apply](../neutral-project-governance/use-case/mutate-remote-issue.md)。`concord feedback` 只负责外部来源与反馈列表：`connection`、`sync`、`import <url>`、`list`、`show`。help 描述本地 owner 时统一使用 Issue 一词。action 提供 `issue.close`、`issue.link` 与 `issue.unlink`。`issue.link` 与 `issue.unlink` 接收 `id`、`memory`（关系目标的路径，也可以是 Spec）、可选的 `role` 与 `dryRun`；省略 `role` 时为 `investigation`，关联 Spec 用 `role: spec`。CLI 对应的目标位置参数名为 `target`，其余参数与 action 相同。
 
 全部 Issue 文件可以直接编辑，命令写入同样的内容，`check` 检查字段是否完整。
+
+## 批量同步
+
+`concord feedback sync --all` 同步配置中的全部连接，与 `--connection` 互斥。逐连接报告读取结果，整批共享发布回执。部分读取失败时保留已发布项，命令退出非零。没有连接时报错。dry-run 仅返回计划。

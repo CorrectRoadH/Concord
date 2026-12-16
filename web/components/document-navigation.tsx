@@ -22,17 +22,18 @@ export function DocumentNavigation() {
   if (pathname === '/docs') return <ProjectDocNavigation search={search} />;
   const section = sections.find(item => pathname === item.href || pathname.startsWith(`${item.href}/`));
   if (!section) return null;
+  const remote = section.kind === 'memory' && snapshot.project?.memory?.provider === 'nmem';
   const documents = documentsInCategory(snapshot, section.kind);
   const selected = documents.find(document => { const href = documentHref(document, snapshot.documents); return pathname === href || pathname.startsWith(`${href}/`); });
   const groups: ContentSidebarGroup[] = [{
-    id: 'documents', label: `${section.label} 列表`, emptyMessage: conclusive ? `暂无 ${section.label}` : `当前结果暂未显示 ${section.label}`,
+    id: 'documents', label: remote ? "历史本地文件" : `${section.label} 列表`, emptyMessage: conclusive ? `暂无 ${section.label}` : `当前结果暂未显示 ${section.label}`,
     filterEmptyMessage: conclusive ? `没有匹配的 ${section.label}` : `当前结果未显示匹配项，列表可能不完整`,
     items: documents.map(document => ({
       id: document.path, path: document.path, href: documentHref(document, snapshot.documents),
       title: document.metadata.title, active: selected?.path === document.path, icon: <FileText size={16} />,
     })),
   }];
-  return <ContentSidebar key={section.kind} actions={<Suspense fallback={null}><CreateDocument kind={section.kind} /></Suspense>} model={{ label: section.label, title: section.label,
+  return <ContentSidebar key={section.kind} actions={remote ? <Link to="/memory">搜索 Nowledge Mem</Link> : <Suspense fallback={null}><CreateDocument kind={section.kind} /></Suspense>} model={{ label: section.label, title: section.label,
     filter: { label: `筛选 ${section.label}`, placeholder: '按标题或 ID 筛选…' }, groups }} />;
 }
 

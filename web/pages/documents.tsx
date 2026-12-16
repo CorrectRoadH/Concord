@@ -330,7 +330,8 @@ export function DocumentsListPage({
   const navigate = useNavigate()
   const conclusive = projectionIsConclusive(projection)
   const [filter, setFilter] = React.useState("")
-  const previewsFirst = ["feature", "engineering", "roadmap", "design", "memory"].includes(kind)
+  const remote = kind === "memory" && snapshot.project?.memory?.provider === "nmem" ? snapshot.project.memory : undefined
+  const previewsFirst = !remote && ["feature", "engineering", "roadmap", "design", "memory"].includes(kind)
   const first = previewsFirst ? snapshot.documents.find(document => document.metadata.kind === kind) : undefined
   React.useEffect(() => {
     // A selection can change the browser URL before this render's effect runs.
@@ -345,6 +346,7 @@ export function DocumentsListPage({
         .toLocaleLowerCase()
         .includes(filter.toLocaleLowerCase())
   )
+  if (remote) return <NmemPage key={JSON.stringify(remote)} space={remote.spaceId} label={remote.projectLabel} />
   if (first) return null
 
   return (
@@ -521,7 +523,7 @@ function DocumentLayout({
 }) {
   const { snapshot } = useWorkspace()
   const { params, update } = useUrlNavigation()
-  const showsLifecycle = ["roadmap", "design", "memory", "issue"].includes(document.metadata.kind)
+  const showsLifecycle = !(document.metadata.kind === "memory" && snapshot.project?.memory?.provider === "nmem") && ["roadmap", "design", "memory", "issue"].includes(document.metadata.kind)
   const requested = background && extra ? "use-cases" : params.get("tab") === "pages" ? "body" : params.get("tab") ?? "body"
   const requestedTab = requested === "actions" && !showsLifecycle ? "metadata" : requested
   const [editorToolbar, setEditorToolbar] = React.useState<HTMLDivElement | null>(null)
@@ -857,7 +859,7 @@ function Lifecycle({ document }: { document: WorkspaceDocument }) {
             {metadata.kind === "roadmap" && <Definition label="状态">{metadata.state}</Definition>}
             {metadata.kind === "design" && <Definition label="状态">待定取舍</Definition>}
             {metadata.kind === "roadmap" && metadata.adoptedAs && <Definition label="采用为 Feature">{metadata.adoptedAs}</Definition>}
-            {(metadata.kind === "memory" || metadata.kind === "issue") && (metadata.relations ?? []).map(relation => <Definition key={`${relation.role}:${relation.target}`} label={relation.role}>{relation.target}</Definition>)}
+            {(metadata.kind === "memory" || metadata.kind === "issue") && (metadata.relations ?? []).map(relation => <Definition key={`${relation.role}:${relation.target}`} label={relation.role}>{relation.target}{relation.target.startsWith("nmem:") && "（远端未验证）"}</Definition>)}
             {metadata.kind === "roadmap" && metadata.cancellation && <><Definition label="取消理由">{metadata.cancellation.reason}</Definition>{metadata.cancellation.source && <Definition label="原文来源">{metadata.cancellation.source.path}</Definition>}</>}
           </dl>
           {metadata.kind === "design" && <p>决定后将规则写入 Spec，并删除 Design。</p>}
@@ -869,7 +871,7 @@ function Lifecycle({ document }: { document: WorkspaceDocument }) {
 }
 
 function LifecycleActions({ document }: { document: WorkspaceDocument }) {
-  const { act } = useWorkspace()
+  const { act, snapshot } = useWorkspace()
   const metadata = document.metadata
   const [reason, setReason] = React.useState("")
   const [target, setTarget] = React.useState("")
@@ -888,14 +890,14 @@ function LifecycleActions({ document }: { document: WorkspaceDocument }) {
         {metadata.kind === "roadmap" && metadata.state === "planned" && (
           <><Field label="采用为 Feature ID"><Input aria-label="采用为 Feature ID" value={target} onChange={(event) => setTarget(event.target.value)} /></Field><Button disabled={pending} onClick={() => invoke({ action: "roadmap.start", id: metadata.id, ...(target ? { feature: target } : {}) }, "Roadmap 已采用为 Feature。")}>采用 Roadmap</Button></>
         )}
-        {metadata.kind === "memory" && (
+        {metadata.kind === "memory" && snapshot.project?.memory?.provider !== "nmem" && (
           <>
             <Field label="Spec 目标"><Input aria-label="Memory 目标" value={target} onChange={(event) => setTarget(event.target.value)} /></Field><Button variant="outline" disabled={pending} onClick={() => invoke({ action: "memory.link", id: document.path, target }, "Memory 已关联。")}>关联 Spec</Button>
           </>
         )}
         {metadata.kind === "issue" && (
           <>
-            <Field label="关联 Memory"><Input aria-label="关联 Memory" value={target} onChange={(event) => setTarget(event.target.value)} /></Field>
+            <Field label="关联 Memory"><Input placeholder={snapshot.project?.memory?.provider === "nmem" ? "nmem:service:space:id" : "memory/example.md"} aria-label="关联 Memory" value={target} onChange={(event) => setTarget(event.target.value)} /></Field>
             <Button variant="outline" disabled={pending} onClick={() => invoke({ action: "issue.link", id: metadata.id, memory: target }, "Issue 已关联 Memory。") }><Link2 data-icon="inline-start" />关联 Memory</Button>
             <Field label="关闭理由"><Textarea aria-label="Issue 关闭理由" value={reason} onChange={(event) => setReason(event.target.value)} /></Field>
             <Button disabled={pending || !reason.trim()} onClick={() => invoke({ action: "issue.close", id: metadata.id, reason }, "Issue 已关闭。")}>关闭草稿</Button>
@@ -906,3 +908,34 @@ function LifecycleActions({ document }: { document: WorkspaceDocument }) {
   )
 }
 // @concord-end
+
+// @concord-code
+// @concord-implements docs/feature/local-sdlc/use-case/recall-and-maintain-memory.md#nmem
+function NmemPage({ space, label }: { space: string; label: string }) {
+  const { act, busy } = useWorkspace()
+  const [query, setQuery] = React.useState("")
+  const [results, setResults] = React.useState<readonly { reference: string; title: string; body: string }[]>()
+  async function read(byId: boolean) {
+    setResults(undefined)
+    try {
+      const result = await act(byId ? { action: "memory.show", id: query.trim() } : { action: "memory.search", query: query.trim() }, "已读取 Nowledge Mem。")
+      if (!result || typeof result !== "object") return
+      const records: unknown[] = "documents" in result && Array.isArray(result.documents) ? result.documents : "document" in result ? [result.document] : []
+      setResults(records.flatMap(item => item && typeof item === "object" && "reference" in item && typeof item.reference === "string" &&
+        "title" in item && typeof item.title === "string" && "body" in item && typeof item.body === "string"
+        ? [{ reference: item.reference, title: item.title, body: item.body }] : []))
+    } catch { /* The workspace displays the request error. */ }
+  }
+  return <>
+    <PageHeader title="Nowledge Mem" description={`${space} · ${label} · 按相关性最多显示 10 条。请在 nmem 中维护记录。`} />
+    <form className="flex gap-2" onSubmit={event => { event.preventDefault(); void read(false) }}>
+      <Input aria-label="搜索 Memory 或输入记录 ID" placeholder="关键词、ID 或 nmem 引用" value={query} onChange={event => setQuery(event.target.value)} />
+      <Button disabled={busy || !query.trim()}>搜索</Button>
+      <Button type="button" variant="outline" disabled={busy || !query.trim()} onClick={() => void read(true)}>按 ID 读取</Button>
+    </form>
+    {results?.length === 0 && <p>没有匹配的记录。</p>}
+    {results?.map(item => <Card key={item.reference}><CardHeader><CardTitle>{item.title}</CardTitle>
+      <CardDescription><code>{item.reference}</code></CardDescription></CardHeader>
+      <CardContent><div className="whitespace-pre-wrap break-words">{item.body}</div></CardContent></Card>)}
+  </>
+}

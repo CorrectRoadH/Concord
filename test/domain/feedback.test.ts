@@ -17,7 +17,7 @@ import { linkIssue, closeIssue } from "../../src/domain/issues/index.ts";
 import { renderDocument } from "../../src/model/index.ts";
 import { mergeFeedbackCache, readFeedbackCache, PersistentCache } from "../../src/base/cache/index.ts";
 import { openHawdb } from "../../src/base/cache/index.ts";
-import { listFeedback, syncFeedback } from "../../src/domain/feedback/index.ts";
+import { listFeedback, syncAllFeedback, syncFeedback } from "../../src/domain/feedback/index.ts";
 import { type RemoteFeedback } from "../../src/model/index.ts";
 import { type FeedbackTransport } from "../../src/domain/feedback/index.ts";
 import { setConfig, showConfig } from "../../src/app/index.ts";
@@ -312,4 +312,70 @@ test('feedback cache rejects a damaged HawDB payload and never partially publish
       assert.throws(() => mergeFeedbackCache(repo, 'github-main', [{ ...remote, updatedAt: '2026-09-14T01:00:00Z' }]), error => errorCode(error, 'InvalidCache'));
     }));
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+// @use-case docs/feature/feedback/use-case/triage-feedback.md
+test('batch overlaps GitHub and Linear, publishes both bindings once and preserves successes on retry', async () => {
+  const root = await fixture();
+  const team = { id: '22222222-2222-4222-8222-222222222222', key: 'APP', name: 'App' };
+  const organization = { id: '11111111-1111-4111-8111-111111111111' };
+  const linear = { id: '33333333-3333-4333-8333-333333333333', identifier: 'APP-1', url: 'https://linear.app/acme/issue/APP-1', title: issue().title, description: null, updatedAt: issue().updated_at, state: { type: 'started', name: 'Started' }, team };
+  const pageInfo = { endCursor: null, hasNextPage: false };
+  await open(root, async repo => {
+    const current = showConfig(repo);
+    await setConfig(repo, { ...current.config, feedbackConnections: [...current.config.feedbackConnections ?? [],
+      { provider: 'linear', team: team.key, id: 'linear-app', credentialEnv: 'LINEAR_TEST' },
+    ] }, current.digest);
+  });
+  let linearStarted = false;
+  const gate = Promise.withResolvers<void>();
+  let fail = false;
+  const github = githubTransport([issue()], { wait: gate.promise });
+  const transport: FeedbackTransport = request => {
+    if (!request.url.includes('linear.app')) return github(request);
+    linearStarted = true;
+    gate.resolve();
+    if (fail) return Effect.fail(new ConcordError('InjectedFailure', 'failed'));
+    const data = request.body?.includes('ConcordFeedbackTeams')
+      ? { viewer: { organization }, teams: { nodes: [team], pageInfo } }
+      : { issues: { nodes: [linear], pageInfo } };
+    return Effect.succeed({ status: 200, headers: {}, body: { data } });
+  };
+  const options = { credential: 'test', transport };
+  const plan = await runApplication(syncAllFeedback(root, { ...options, dryRun: true }));
+  assert.ok(linearStarted);
+  assert.equal(plan.imported, 2);
+  assert.equal(existsSync(join(root, 'docs/issues/feedback-github-9001.md')), false);
+  const receipt = await runApplication(syncAllFeedback(root, options));
+  assert.equal(receipt.imported, 2);
+  assert.equal(receipt.changedPaths.length, 3);
+  await open(root, repo => {
+    const connections = repo.config.feedbackConnections!;
+    assert.equal(connections[0]?.provider === 'github' && connections[0].repositoryId, '42');
+    assert.equal(connections[1]?.provider === 'linear' && connections[1].teamId, team.id);
+    assert.equal(listFeedback(repo).length, 2);
+  });
+  fail = true;
+  const partial = await runApplication(syncAllFeedback(root, { ...options, transport: request => request.url.includes('linear.app')
+    ? transport(request) : githubTransport([issue({ id: 9002, number: 8, html_url: 'https://github.com/acme/project/issues/8' })])(request) }));
+  assert.deepEqual(partial.connections, [{ id: 'github-main', fetched: 1 }, { id: 'linear-app', error: 'InjectedFailure' }]);
+  assert.deepEqual(partial.changedPaths, ['docs/issues/feedback-github-9002.md']);
+  assert.ok(existsSync(join(root, 'docs/issues/feedback-github-9002.md')));
+});
+
+// @use-case docs/feature/feedback/use-case/triage-feedback.md
+test('batch deduplicates overlapping connections and refuses conflicting versions before binding', async () => {
+  const root = await fixture();
+  await open(root, async repo => {
+    const current = showConfig(repo);
+    const connection = current.config.feedbackConnections![0]!;
+    await setConfig(repo, { ...current.config, feedbackConnections: [connection, { ...connection, id: 'mirror' }] }, current.digest);
+  });
+  let count = 0;
+  const transport: FeedbackTransport = request => githubTransport([issue({ title: String(count++) })])(request);
+  await assert.rejects(runApplication(syncAllFeedback(root, { transport, credential: 'test' })), cause => errorCode(cause, 'FeedbackIdentityConflict'));
+  assert.doesNotMatch(readFileSync(join(root, projectConfigPath(root)), 'utf8'), /repositoryId/u);
+  const receipt = await runApplication(syncAllFeedback(root, { transport: githubTransport([issue()]), credential: 'test' }));
+  assert.equal(receipt.imported, 1);
+  assert.equal(receipt.changedPaths.length, 2);
 });

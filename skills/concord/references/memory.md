@@ -1,6 +1,10 @@
 # 工程 Memory
 
-Memory 保存开发中可复用的经验：测量结论、根因、踩过的坑和做过的取舍。每条是 `memory/<id>.md` 一个文件，不复制 Spec 正文或测试关系。还要处理的问题写成 Issue，见 `concord --skill feedback`。过程日志、验收记录与修改记录不写进 Memory，历史由 Git 保存。
+Memory 保存开发中可复用的经验：测量结论、根因、踩过的坑和做过的取舍。本地模式下每条是 `memory/<id>.md` 一个文件，不复制 Spec 正文或测试关系。还要处理的问题写成 Issue，见 `concord --skill feedback`。过程日志、验收记录与修改记录不写进 Memory，历史由 Git 保存。
+
+## 先确认项目选择
+
+查看 `concord config show`。若 memory.provider 为 nmem，仅用 `concord memory search "关键词"` 与 `concord memory show <id>`，用返回的 nmem 引用关联 Issue。维护记录时使用原生 nmem，同一 spaceId 与 projectLabel 必须保留。未授权或不可用时报告错误，不改用本地文件。下文仅用于 local。
 
 ## 字段
 

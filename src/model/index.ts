@@ -237,7 +237,7 @@ export type { MutationReceipt } from './shared.ts';
 export { Nat } from './shared.ts';
 export { objectDigest } from './shared.ts';
 export type { ProjectConfig as shared_ProjectConfig } from './shared.ts';
-export { ProjectSchema } from './shared.ts';
+export { ProjectSchema, MemoryKey, NmemTarget, NmemConfig } from './shared.ts';
 export type { Repository } from './shared.ts';
 export type { ResolvedProjectConfig } from './shared.ts';
 export { RoadmapSchema } from './shared.ts';

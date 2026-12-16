@@ -253,6 +253,26 @@ function ConfigurationEditor({ initial, digest }: { initial: ProjectConfig; dige
                 <Field label="测试目录" hint="每行一个"><Textarea aria-label="测试目录" value={testRootsText} onChange={(event) => setTestRootsText(event.target.value)} /></Field>
                 <Field label="源码目录" hint="每行一个"><Textarea aria-label="源码目录" value={sourceRootsText} onChange={(event) => setSourceRootsText(event.target.value)} /></Field>
               </div></ContentSection>
+              <ContentSection title="工程记忆">
+                <Field label="Memory 存储" hint="切换不会复制或删除已有记录。">
+                  <Select value={draft.memory?.provider ?? "local"} onValueChange={value => change({ ...draft, memory: value === "local"
+                    ? { provider: "local" }
+                    : { provider: "nmem", service: "", spaceId: "", projectLabel: "" } })}>
+                    <SelectTrigger aria-label="Memory 存储"><SelectValue /></SelectTrigger>
+                    <SelectContent><SelectItem value="local">本地 Markdown</SelectItem><SelectItem value="nmem">Nowledge Mem</SelectItem></SelectContent>
+                  </Select>
+                </Field>
+                {draft.memory?.provider === "nmem" && <>
+                  <p className="muted">服务地址与授权通过本机 CONCORD_NMEM 设置。请在 nmem 中维护记录。</p>
+                  {(["service", "spaceId", "projectLabel"] as const).map(key => {
+                    const memory = draft.memory
+                    if (memory?.provider !== "nmem") return null
+                    const label = { service: "服务标识", spaceId: "Space ID", projectLabel: "项目标签" }[key]
+                    return <Field key={key} label={label}><Input aria-label={label} required value={memory[key]}
+                      onChange={event => change({ ...draft, memory: { ...memory, [key]: event.target.value } })} /></Field>
+                  })}
+                </>}
+              </ContentSection>
               <ContentSection title="p5 图解"><Field label="项目共享扩展库" hint="每行一个，按顺序加载。内建：p5.sound、p5.brush；也可填写相对项目根的 ./vendor/addon.js。留空只加载 p5 核心。"><Textarea aria-label="p5 扩展库" value={p5LibrariesText} onChange={event => setP5LibrariesText(event.target.value)} /></Field></ContentSection>
               {error && <div className="form-error" role="alert">{error}</div>}
               {autoSave.error && <div className="form-error" role="alert">{autoSave.error}<Button type="submit" variant="outline">重试保存</Button></div>}

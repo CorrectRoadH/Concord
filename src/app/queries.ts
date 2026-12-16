@@ -24,6 +24,7 @@ import { showConfig } from './editing.ts';
 import { documentShow, traceShow, traceGaps, renderReview } from './trace-queries.ts';
 import { analysisView } from './analysis-view.ts';
 import { Query, cachedQuery } from './query-cache.ts';
+import { readNmem } from './nmem.ts';
 import { getWorkspaceSnapshot } from './application.ts';
 
 const strict = <S extends Schema.Top>(schema: S): S['Rebuild'] => schema.annotate({ parseOptions: { onExcessProperty: 'error' } });
@@ -111,6 +112,7 @@ export const executeQuery = Effect.fn('Queries.Local.execute')(function*(root: s
       const workspace = yield* Workspace;
       const sources = yield* Sources;
       const repo = yield* waitForPublication(reclaimPublication => workspace.openRead(root, { access: 'read', optimistic: true, persistentCache: cache, reclaimPublication }));
+      if (request.name === 'memory.search' && repo.config.memory?.provider === 'nmem') return yield* readNmem(repo, request.input);
       const owner = yield* Effect.serviceOption(KnowledgeSearch);
       const searchOwner = owner._tag === 'Some' ? owner.value : undefined;
       let pending: Promise<unknown> | undefined;

@@ -9,5 +9,5 @@ export { checkFeedbackConnection } from './feedback.ts';
 export type { FeedbackSyncOptions } from './feedback.ts';
 export type { FeedbackSyncReceipt } from './feedback.ts';
 export { listFeedback } from './feedback.ts';
-export { syncFeedback } from './feedback.ts';
+export { syncFeedback, syncAllFeedback } from './feedback.ts';
 export { mergeLocalFeedbackObservation } from './feedback.ts';

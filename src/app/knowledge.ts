@@ -24,6 +24,7 @@ function summary(record: DocumentRecord) {
 // @concord-implements docs/feature/local-data-engine/use-case/query-current-projections.md
 export function knowledgeIndex(repo: Repository, kind: KnowledgeKind) {
   return inRepositorySnapshot(repo, () => {
+    if (kind === 'memory' && repo.config.memory?.provider === 'nmem') throw new ConcordError('MemoryUnsupported', 'nmem cannot enumerate all memories. Use memory search.');
     const inventory = diagnoseDocuments(repo, [kind]);
     return { operation: `${kind}-index`, documents: [...inventory.documents].sort((left, right) => left.path.localeCompare(right.path)).map(summary), complete: inventory.complete, findings: inventory.findings };
   });
@@ -35,6 +36,7 @@ export function knowledgeIndex(repo: Repository, kind: KnowledgeKind) {
 // @concord-implements docs/feature/feedback/use-case/manage-local-observations.md#link
 // @concord-implements docs/feature/local-data-engine/use-case/query-current-projections.md
 export function knowledgeSearchRecords(repo: Repository, kind: KnowledgeKind, query: string, owner?: KnowledgeSearchOwner, signal?: AbortSignal) {
+  if (kind === 'memory' && repo.config.memory?.provider === 'nmem') throw new ConcordError('MemoryUnsupported', 'Use the configured nmem provider for this project.');
   return searchKnowledgeRecords(repo, kind, query, owner, signal);
 }
 

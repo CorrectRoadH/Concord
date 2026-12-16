@@ -385,7 +385,7 @@ async function api(request: IncomingMessage, response: ServerResponse, url: URL,
     const input = decodeViewAction(await timing.async('http.readBody', () => readJson(request)));
     const result = await timing.async('http.action', () => runAction(input, response, timing));
     if (typeof result === 'object' && result !== null && ('changedPaths' in result && Array.isArray(result.changedPaths) && result.changedPaths.length > 0 && !('dryRun' in result && result.dryRun)
-      || ['recover', 'feedback.sync', 'cache.clear', 'cache.rebuild'].includes(input.action) && !('dryRun' in input && input.dryRun))) scans.request(true);
+      || ['recover', 'feedback.sync', 'feedback.syncAll', 'cache.clear', 'cache.rebuild'].includes(input.action) && !('dryRun' in input && input.dryRun))) scans.request(true);
     return respond(result);
   }
   if (method === 'GET' && url.pathname === '/api/git') {
@@ -420,7 +420,7 @@ async function startViewServer(options: ViewServerOptions, scans: ProjectionPort
   const runAction = (input: unknown, response: ServerResponse, timing: RequestTiming): Promise<unknown> => {
     if (stopping) throw new ConcordError('ServerStopping', 'The workbench is shutting down');
     const action = input !== null && typeof input === 'object' && 'action' in input ? input.action : undefined;
-    if (action !== 'feedback.sync' && action !== 'feedback.check') return hosted.action(input);
+    if (action !== 'feedback.sync' && action !== 'feedback.syncAll' && action !== 'feedback.check' && action !== 'memory.search' && action !== 'memory.show' && action !== 'issue.link') return hosted.action(input);
     const controller = new AbortController();
     feedbackControllers.add(controller);
     const onClose = () => { if (!response.writableFinished) controller.abort(); };

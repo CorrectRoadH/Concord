@@ -10,6 +10,7 @@ import { readDocumentSelector } from "../domain/documents/index.ts";
 /** Lifecycle-independent relation helper used by the current Memory command surface. */
 export async function linkMemory(repo: Repository, selector: string, target: string, role: 'supports' = 'supports', dryRun = false): Promise<MutationReceipt> {
   return (await inRepositorySnapshot(repo, async () => {
+    if (repo.config.memory?.provider === 'nmem') throw new ConcordError('MemoryUnsupported', 'nmem does not support local supports links.');
     const record = readDocumentSelector(repo, selector, 'memory');
     const metadata = memory(record);
     const canonical = parseReference(target).ref;

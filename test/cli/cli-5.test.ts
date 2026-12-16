@@ -37,6 +37,10 @@ test('feedback commands map provider, query and action arguments to JSON and nam
   await call(root, ['feedback', 'connection', 'add', '--id', 'github-main', '--provider', 'github', '--owner', 'example', '--repo', 'demo', '--credential-env', 'CONCORD_TEST_MISSING_TOKEN'], ack);
   await call(root, ['feedback', 'connection', 'add', '--id', 'linear-main', '--provider', 'linear', '--team', 'TEAM', '--credential-env', 'CONCORD_TEST_MISSING_LINEAR_KEY'], ack);
   assert.deepEqual((await readProjectConfig(root)).feedbackConnections?.map(connection => connection.provider), ['github', 'linear']);
+  const failed = Schema.Struct({ error: Schema.String });
+  assert.equal((await call(root, ['feedback', 'sync', '--all'], failed, 1)).error, 'FeedbackReadFailed');
+  assert.equal((await call(root, ['feedback', 'sync', '--all', '--connection', 'github-main'], failed, 1)).error, 'InvalidOption');
+  assert.equal((await call(root, ['feedback', 'sync'], failed, 1)).error, 'InvalidOption');
   const Feedback = Schema.Struct({ feedback: Schema.Array(Schema.Struct({ document: Schema.Struct({ metadata: Schema.Struct({ id: Schema.String }) }) })) });
   const listed = await call(root, ['feedback', 'list', '--provider', 'local', '--triage', 'pending', '--query', 'LOCAL'], Feedback);
   assert.deepEqual(listed.feedback.map(item => item.document.metadata.id), ['observation']);

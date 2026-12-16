@@ -7,13 +7,13 @@ import { Argument, Command, Flag } from "effect/cli";
 import { closeIssue, linkIssue, unlinkIssue } from "../../domain/issues/index.ts";
 
 import { ConcordError, MEMORY_RELATION_KINDS, decode } from "../../model/index.ts";
-import { root, text, optional, many, id, sync } from "./cli-base.ts";
+import { root, emit, viewRoot, optional, id, sync } from "./cli-base.ts";
 import { withRepo, withQuery } from "./cli-repository.ts";
 
 import type { IssueError } from "../../model/index.ts";
 import type { IssueCommandRequirements } from "../../app/index.ts";
 import * as issueRemoteContribution from './repo-issue-contribution.ts';
-import { makeNodeIssueCommandRunner } from "../../app/index.ts";
+import { executeViewAction, makeNodeIssueCommandRunner } from "../../app/index.ts";
 import { setExitCode, writeStderr, writeStdout } from './invocation.ts';
 
 const issueRemoteCommands = issueRemoteContribution.makeIssueRemoteSubcommands(
@@ -33,7 +33,15 @@ const issueRemoteCommands = issueRemoteContribution.makeIssueRemoteSubcommands(
 const issue = Command.make('issue').pipe(Command.withDescription('Maintain local Issue owners; remote GitHub writes through remote preview and apply.'), Command.withSubcommands([
   Command.make('remote').pipe(Command.withSubcommands(issueRemoteCommands)),
   Command.make('search', { query: Argument.String('query') }, args => withQuery({ name: 'issue.search', input: { query: args.query } })).pipe(Command.withDescription('Recall local Issues.')),
-  Command.make('link', { id, target: Argument.String('target'), role: Flag.Literals('role', [...MEMORY_RELATION_KINDS, 'spec']).pipe(Flag.withDefault('investigation')) }, args => withRepo((repo,s) => sync(async () => (await linkIssue(repo,args.id,args.target,s.dryRun,args.role))))).pipe(Command.withDescription('Relate an Issue to Memory or Spec.')),
+  Command.make('link', { id, target: Argument.String('target'), role: Flag.Literals('role', [...MEMORY_RELATION_KINDS, 'spec']).pipe(Flag.withDefault('investigation')) }, args => Effect.gen(function*() {
+    if (!args.target.startsWith('nmem:')) {
+      yield* withRepo((repo, settings) => sync(() => linkIssue(repo, args.id, args.target, settings.dryRun, args.role)));
+      return;
+    }
+    const settings = yield* root;
+    const receipt = yield* executeViewAction(yield* viewRoot(settings), { action: 'issue.link', id: args.id, memory: args.target, role: args.role, dryRun: settings.dryRun });
+    yield* emit(receipt, settings.json);
+  })).pipe(Command.withDescription('Relate an Issue to Memory or Spec.')),
   Command.make('unlink', { id, target: Argument.String('target'), role: Flag.Literals('role', [...MEMORY_RELATION_KINDS, 'spec']).pipe(Flag.withDefault('investigation')) }, args => withRepo((repo,s) => sync(async () => (await unlinkIssue(repo,args.id,args.target,s.dryRun,args.role))))),
   Command.make('close', { id, reason: optional('reason') }, args => withRepo((repo,s) => sync(() => closeIssue(repo,args.id,Option.getOrUndefined(args.reason),s.dryRun)), { unlocked: true })).pipe(Command.withDescription('Delete a handled Issue and its markers atomically, preserving test definitions.')),
 ]));

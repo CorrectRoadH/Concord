@@ -75,7 +75,7 @@ CI 可以使用 `concord --server=command check`：服务属于本次命令，�
 
 | 数据 | 所有者与用途 |
 | --- | --- |
-| Spec、代码、测试、配置与 Memory | worktree 中的文件是事实来源，由人、agent 与受校验的操作修改；Git 保存历史 |
+| Spec、代码、测试、配置与本地 Memory | worktree 中的文件是事实来源，由人、agent 与受校验的操作修改；Git 保存历史 |
 | 服务锁、journal 与外部观察任务状态 | 项目目录对应的 Git-private 目录保存单实例锁与恢复材料，不能作为缓存删除 |
 | 增量工作区图、远端观察与持久缓存 | 工作区服务单内核持有内存工作区图与 HawDB |
 | 当前查询与历史投影 | 查询读取工作区图与投影；历史投影不授权写入 |
@@ -98,7 +98,7 @@ CI 可以使用 `concord --server=command check`：服务属于本次命令，�
 
 `concord.config.ts` 可以不存在；存在时运行时只读取这一个静态 TS 配置文件，不执行模块。配置项与默认值见[维护项目配置](feature/project-onboarding/use-case/maintain-project-config.md#配置项)，journal 分类与恢复授权见[项目接入架构](feature/project-onboarding/architecture.md)。配置快照拥有原文前像、路径与摘要，写入与恢复使用同一协议。
 
-Memory 固定位于项目目录的 `memory/`。`docs/taste.md` 存在即生效，没有状态字段。
+Memory 每个项目只选一个存储，默认使用 `memory/`，也可选用 [Nowledge Mem](feature/local-sdlc/use-case/recall-and-maintain-memory.md#nmem)。`docs/taste.md` 存在即生效，没有状态字段。
 
 docs 下的页面在依据规则的句子旁链接品味条目或款的 ID，`check` 校验这些链接，反向引用由 `taste` 派生。品味不充当测试 Spec 或自动合规证据。设计说明按[文档模型](document-model.md#页面职责)放在所属 Spec 中。
 

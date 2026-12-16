@@ -8,6 +8,7 @@
 
 - 不配置任何外部服务，直接记录、检索、关联和关闭本地 Issue。
 - 连接 GitHub 仓库或 Linear team，导入一个 issue URL 或同步整个连接范围，与本地 Issue 放在同一个列表里。
+- 运行 `concord feedback sync --all` 一次同步全部已配置连接，逐个查看读取结果。
 - 按来源（`local`、`github`、`linear`）、处理状态（待处理、已关联）和关键词筛选反馈。
 - 在 CLI 中得到结构化结果，适合 AI 按需读取和处理；在 Web 工作台中用同样的领域操作浏览和编辑。
 

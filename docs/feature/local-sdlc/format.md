@@ -23,6 +23,8 @@ source: {...}
 | `spec` | Feature、Use Case 或 Engineering 的路径或锚点 | 这个 Issue 涉及的 Spec：缺陷违反了它，缺口等它实现，或外部请求已写进它；不再涉及时删除这一项 |
 | `related` | 另一个 Issue | 两个 Issue 相关，例如一个观察的缺陷由另一个 Issue 跟踪 |
 
+调查与根因也可以指向 `nmem:<service>:<spaceId>:<id>`。三个字段均以字母或数字开头，只含 ASCII 字母、数字、点、下划线和连字符，每段最多 128 字符。
+
 缺陷只在 Issue 中跟踪。`source` 是远端来源的稳定身份，字段见[反馈来源](../feedback/architecture.md)。Issue 处理完就删除，见[本地 Issue](../feedback/use-case/manage-local-observations.md#close)。
 
 ### Memory

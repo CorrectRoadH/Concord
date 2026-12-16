@@ -118,3 +118,9 @@ API 模式继续验收拒绝重定向和网络响应预算；CLI 模式不声称
 - [schpet/linear-cli 认证](https://github.com/schpet/linear-cli/blob/main/docs/authentication.md)：workspace、系统凭据存储和环境变量优先级。
 - [Linear CLI 发版记录](https://github.com/schpet/linear-cli/releases)：v2 调整列表与 JSON 形状，并建议脚本使用原生 API 入口。
 - [Linear CLI API 实现](https://github.com/schpet/linear-cli/blob/main/src/commands/api.ts)：单页和自动分页行为是接入验证的一部分，不能仅依据帮助文本推断预算与重定向保证。
+
+## 多连接同步
+
+从同一配置快照并发读取，最多四路，gh 读取共用一个串行通道。只合并完整成功的连接。按配置顺序归并，依远端身份去重，使用最新版本。相同身份同版本内容冲突或不同新对象争用同一路径时拒绝整批发布。
+
+在写互斥下复核完整配置摘要。摘要变化则拒绝发布。将成功连接的绑定和新增 Issue 合成一次 journal 发布，再按来源更新缓存。缓存失败沿用已完成回执。远端写入仍需单独授权并指定一个连接。

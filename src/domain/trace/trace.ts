@@ -77,7 +77,7 @@ export async function buildUnderSnapshot(repo: Repository, cache: 'use' | 'off' 
   const references = referenceResolver(repo, documents);
   for (const doc of documents) {
     const m = doc.metadata;
-    const add = (to: string, relation: string) => edges.push({ from: doc.path, to, relation });
+    const add = (to: string, relation: string) => edges.push({ from: doc.path, to, relation, ...(to.startsWith('nmem:') ? { verification: 'unverified' as const } : {}) });
     switch (m.kind) {
       case 'use-case': add(m.feature, 'feature'); break;
       case 'roadmap': if (m.adoptedAs) add(m.adoptedAs, 'adopted-as'); break;

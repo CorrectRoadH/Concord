@@ -49,6 +49,7 @@ export function pageOwner(references: ReturnType<typeof referenceResolver>, page
 // @concord-code
 // @concord-implements docs/feature/local-sdlc/use-case/review-traceability.md#show
 export function belongsTo(references: ReturnType<typeof referenceResolver>, trace: Awaited<ReturnType<typeof buildTrace>>, selectedPaths: ReadonlySet<string>, ref: string): boolean {
+  if (ref.startsWith('nmem:')) return false;
   if (pathOf(ref) === TASTE_PATH) return selectedPaths.has(TASTE_PATH);
   try {
     const owner = references.resolve(ref);

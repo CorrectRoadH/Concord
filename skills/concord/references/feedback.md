@@ -48,11 +48,14 @@ concord feedback connection check github-cli --json
 concord feedback connection add --id linear-main --provider linear --team TEAM --credential-env LINEAR_API_KEY
 concord feedback import https://github.com/OWNER/REPO/issues/123 --connection github-main --json
 concord feedback sync --connection linear-main --json
+concord feedback sync --all --json
 ```
 
 API 连接只存凭据环境变量名，省略 transport 仍为 API。GitHub 可明确选择 `--transport gh` 复用 CLI 或 `view` 服务所在机器已登录的 gh；该模式禁止 credential-env，不导出 token。Linear 使用个人 API key，不提供 Linear CLI 模式。凭据值不能写入文档、命令交接或浏览器配置。创建连接只保存选择范围；首次成功导入/同步原子保存远端范围 ID，此后不匹配应调查配置变化。
 
 `feedback connection check <id>` 只检测 gh 连接的指定仓库，不导入、不持久绑定、不枚举账号。检测和同步都是明确的外部读取，不能仅为验证 UI 或配置保存而调用真实账号。工具缺失、未登录、无目标权限或协议错误不能通过自动切换 transport 绕过。gh 模式委托 CLI 处理认证和网络；Concord 保证固定初始只读请求、进程清理、输出预算和返回身份，不能声称控制 gh 内部重定向或网络缓冲。
+
+`--all` 并行读取多个连接，逐项检查读取状态和整批发布结果。部分连接失败时命令退出非零，成功连接仍可发布。
 
 读取显式触发，不依赖网页刷新。分页只承诺本次有界遍历完成，不代表某时刻的完整远端快照。遇到鉴权、限流、分页不完整或配置冲突时处理具名失败，不把部分结果当作成功，不据缺席推断删除。本地标题、正文与关系是作者事实；缓存的远端状态是可重建观察，重复同步不覆盖本地内容，`cache clear` 只删投影。`feedback list` 与 `feedback show` 是本地读取，不触发同步。
 

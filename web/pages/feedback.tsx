@@ -85,6 +85,22 @@ function FeedbackSources({ connections, onReceipt }: { connections: readonly Fee
   const { act, busy } = useWorkspace()
   const [active, setActive] = React.useState<string | null>(null)
   const [errors, setErrors] = React.useState<Readonly<Record<string, string>>>({})
+  async function syncAll(): Promise<void> {
+    setActive("all")
+    setErrors({})
+    try {
+      const result = await act({ action: "feedback.syncAll" }, "已处理批量同步请求。")
+      onReceipt(receiptWarnings(result))
+      if (typeof result === "object" && result && "connections" in result && Array.isArray(result.connections)) {
+        const failures: Record<string, string> = {}
+        for (const item of result.connections) {
+          if (item && typeof item.id === "string" && typeof item.error === "string") failures[item.id] = item.error
+        }
+        setErrors(failures)
+      }
+    } catch { /* The workspace displays the publication error. */ }
+    finally { setActive(null) }
+  }
   async function sync(connection: FeedbackConnection): Promise<void> {
     setActive(connection.id)
     setErrors((current) => ({ ...current, [connection.id]: "" }))
@@ -92,7 +108,7 @@ function FeedbackSources({ connections, onReceipt }: { connections: readonly Fee
     catch (cause) { setErrors((current) => ({ ...current, [connection.id]: errorMessage(cause) })) }
     finally { setActive(null) }
   }
-  return <div className="feedback-source-status"><span>{connections.length === 0 ? "尚未配置远端来源" : `${connections.length} 个远端来源`}</span>{connections.map((connection) => <span className="feedback-source-status__connection" key={connection.id}><Badge variant="outline">{feedbackProviderLabel(connection.provider)}</Badge><span>{connectionSummary(connection)}</span><Button size="sm" variant="outline" disabled={busy} onClick={() => fire(sync(connection))}><RefreshCw /> {active === connection.id ? "同步中…" : "同步"}</Button>{errors[connection.id] && <span className="feedback-source-status__error" role="alert">{errors[connection.id]}</span>}</span>)}<Link to="/settings?tab=feedback">管理反馈来源</Link></div>
+  return <div className="feedback-source-status"><span>{connections.length === 0 ? "尚未配置远端来源" : `${connections.length} 个远端来源`}</span>{connections.length > 1 && <Button size="sm" variant="outline" disabled={busy} onClick={() => fire(syncAll())}><RefreshCw />{active === "all" ? "同步中…" : "同步全部"}</Button>}{connections.map((connection) => <span className="feedback-source-status__connection" key={connection.id}><Badge variant="outline">{feedbackProviderLabel(connection.provider)}</Badge><span>{connectionSummary(connection)}</span><Button size="sm" variant="outline" disabled={busy} onClick={() => fire(sync(connection))}><RefreshCw /> {active === connection.id ? "同步中…" : "同步"}</Button>{errors[connection.id] && <span className="feedback-source-status__error" role="alert">{errors[connection.id]}</span>}</span>)}<Link to="/settings?tab=feedback">管理反馈来源</Link></div>
 }
 
 // @concord-code

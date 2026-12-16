@@ -34,6 +34,7 @@ export interface ProjectConfig {
   readonly docsWork?: {
     readonly sharedPaths?: readonly string[];
   };
+  readonly memory?: { readonly provider: 'local' } | { readonly provider: 'nmem'; readonly service: string; readonly spaceId: string; readonly projectLabel: string };
   readonly feedbackConnections?: readonly FeedbackConnection[];
 
 }

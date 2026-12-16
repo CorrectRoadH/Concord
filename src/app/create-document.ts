@@ -28,6 +28,7 @@ export interface CreateDocumentInput {
 // @concord-implements docs/feature/local-sdlc/use-case/plan-and-adopt-contracts.md#roadmap
 // @concord-implements docs/feature/local-sdlc/use-case/recall-and-maintain-memory.md#add
 export const createDocument = Effect.fn('createDocument')(function*(repo: Repository, kind: DocumentKind, input: CreateDocumentInput) {
+  if (kind === 'memory' && repo.config.memory?.provider === 'nmem') return yield* Effect.fail(new ConcordError('MemoryUnsupported', 'Create memories in nmem with the configured Space and project label.'));
   const catalog = yield* templateCatalog();
   return yield* Effect.tryPromise({ try: async (): Promise<MutationReceipt> => (await inRepositorySnapshot(repo, async () => {
   const id = decode(DocumentName, input.id, 'id');

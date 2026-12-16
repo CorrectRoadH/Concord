@@ -44,7 +44,7 @@ export const WorkspaceProjectionSnapshotSchema = Schema.Struct({
     availability: Schema.Literals(['local', 'cached', 'unavailable']), warnings: Schema.Array(Schema.String), remote: Schema.NullOr(Remote) })),
   pages: Schema.Array(Schema.Struct({ path: Schema.String, digest: Schema.String, documentPath: Schema.optional(Schema.String), derivedTitle: Schema.optional(Schema.String) })),
   cases: Schema.Array(AnnotatedCaseSchema), bindings: Schema.Array(NativeBindingViewSchema), codes: Schema.Array(CodeDeclarationSchema),
-  edges: Schema.Array(Schema.Struct({ from: Schema.String, to: Schema.String, relation: Schema.String })), findings: Schema.Array(Finding),
+  edges: Schema.Array(Schema.Struct({ from: Schema.String, to: Schema.String, relation: Schema.String, verification: Schema.optional(Schema.Literal("unverified")) })), findings: Schema.Array(Finding),
   sources: Schema.Array(Schema.Struct({ path: Schema.String, digest: Schema.String })), evidenceIds: Schema.Array(Schema.String),
   templates: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
   cache: Schema.Struct({ status: Schema.String, hits: Schema.optional(Schema.Number), misses: Schema.optional(Schema.Number), path: Schema.optional(Schema.String), detail: Schema.optional(Schema.String) }),

@@ -18,7 +18,7 @@
 | `code` | `marker`、`list`、`at`、`analyze`：实现与 Spec 的关联 |
 | `use-case` | `steps`、`format`、`rename-step`：Use Case 步骤 |
 | `issue` | `close`（删除 Issue 与对应标记，不执行测试）、`link`、`unlink`、`search`；`remote preview` 与 `remote apply` 写入远端 |
-| `memory` | `link`、`search`；摘要列表用 `list memory` |
+| `memory` | `search`、nmem 的 `show`、本地的 `link` 与 `list memory` |
 | `move <源路径> <目标路径>` | 移动 Feature 或 Engineering 中的一页或整个文档包，并改写指向它的链接、关系、测试标记与代码声明 |
 | `roadmap` | `start <roadmap> [--feature <id>]`：移入 `docs/feature/`，省略 `--feature` 时 Feature ID 与 Roadmap 同名；取消方向即删除目录，历史在 Git |
 | `taste` | 列出品味条目与依据它们的页面 |

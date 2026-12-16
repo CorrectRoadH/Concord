@@ -71,7 +71,7 @@ const mutatingActions: ReadonlySet<ViewAction['action']> = new Set([
   'roadmap.start',
   'memory.link',
   'issue.unlink', 'issue.link', 'issue.edit', 'issue.remove', 'issue.close',
-  'feedback.sync', 'feedback.link', 'source.set', 'config.set',
+  'feedback.syncAll', 'feedback.sync', 'feedback.link', 'source.set', 'config.set',
 ]);
 
 export function WorkspaceProvider({ initial, api, children }: { initial: WorkspaceProjection; api: ConcordApi; children: ReactNode }) {

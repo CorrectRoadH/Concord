@@ -112,7 +112,7 @@ export function humanOutput(value: unknown): string {
     if (!Array.isArray(entries) || entries.length === 0) return `${label(value.operation)}\nNone.`;
     const terms = value.query.trim().split(/\s+/u);
     return [label(value.operation), ...entries.filter(Predicate.isObject).flatMap(entry => [
-      `${String(entry.path)} — ${String(entry.title ?? (Predicate.isObject(entry.metadata) ? entry.metadata.title : ''))}`,
+      `${String(entry.reference ?? entry.path)} — ${String(entry.title ?? (Predicate.isObject(entry.metadata) ? entry.metadata.title : ''))}`,
       `  ${matchingSnippet(typeof entry.body === 'string' ? entry.body : '', terms)}`,
     ])].join('\n');
   }
@@ -124,6 +124,9 @@ export function humanOutput(value: unknown): string {
     ].join('\n');
     const lines = [`${value.dryRun ? 'Would apply' : 'Applied'} ${String(value.operation)}:`, ...value.changedPaths.map(path => `  ${String(path)}`)];
     if ((value.operation === 'feedback-sync' || value.operation === 'feedback-import') && typeof value.fetched === 'number' && typeof value.imported === 'number') {
+      if (Array.isArray(value.connections)) for (const item of value.connections.filter(Predicate.isObject)) {
+        lines.push(`  ${String(item.id)}: ${typeof item.error === 'string' ? item.error : String(item.fetched) + ' fetched'}`);
+      }
       lines.push('', `Fetched: ${String(value.fetched)}; imported: ${String(value.imported)}.`);
     }
     if (Array.isArray(value.warnings) && value.warnings.length > 0) lines.push('', 'Warnings:', ...value.warnings.map(warning => `  ${String(warning)}`));

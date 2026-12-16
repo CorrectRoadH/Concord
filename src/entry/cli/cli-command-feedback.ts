@@ -3,7 +3,8 @@
 // @concord-implements docs/feature/feedback/use-case/triage-feedback.md
 import { Effect, Option } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
-import { syncFeedback } from "../../domain/feedback/index.ts";
+import { setExitCode } from './invocation.ts';
+import { syncAllFeedback, syncFeedback } from "../../domain/feedback/index.ts";
 import { FeedbackConnectionSchema } from "../../model/index.ts";
 import { setConfig, showConfig } from "../../app/index.ts";
 import { documentShow } from "../../app/index.ts";
@@ -55,11 +56,19 @@ const feedbackConnection = Command.make('connection').pipe(Command.withDescripti
   }))),
 ]));
 
-const feedbackSync = Command.make('sync', { connection: text('connection') }, args => Effect.gen(function*() {
+const feedbackSync = Command.make('sync', { connection: optional('connection'), all: Flag.Boolean('all').pipe(Flag.withDefault(false)) }, args => Effect.gen(function*() {
   const settings = yield* root;
-  const receipt = yield* syncFeedback((yield* viewRoot(settings)), args.connection, { dryRun: settings.dryRun });
+  const connection = Option.getOrUndefined(args.connection);
+  if (args.all === (connection !== undefined)) return yield* Effect.fail(new ConcordError('InvalidOption', 'Specify exactly one of --connection or --all'));
+  const directory = yield* viewRoot(settings);
+  if (connection === undefined) {
+    const batch = yield* syncAllFeedback(directory, { dryRun: settings.dryRun });
+    if (batch.connections.some(item => 'error' in item)) yield* setExitCode(1);
+    return yield* emit(batch, settings.json);
+  }
+  const receipt = yield* syncFeedback(directory, connection, { dryRun: settings.dryRun });
   yield* emit(receipt, settings.json);
-}));
+})).pipe(Command.withDescription('Synchronize one --connection or read all configured sources with --all.'));
 
 const feedbackImport = Command.make('import', { url: Argument.String('url'), connection: text('connection') }, args => Effect.gen(function*() {
   const settings = yield* root;

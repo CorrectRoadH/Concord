@@ -19,7 +19,8 @@ import { adoptRoadmap } from "./adopt-roadmap.ts";
 import { createDocument } from "./create-document.ts";
 import { closeIssue, linkIssue, unlinkIssue } from "../domain/issues/index.ts";
 import { linkMemory } from "./memory-relations.ts";
-import { checkFeedbackConnection, listFeedback, syncFeedback } from "../domain/feedback/index.ts";
+import { readNmem } from './nmem.ts';
+import { checkFeedbackConnection, listFeedback, syncFeedback, syncAllFeedback } from "../domain/feedback/index.ts";
 import { readFeedbackCache } from "../base/cache/index.ts";
 import { rebuildCache } from './cache-rebuild.ts';
 import { HawdbFailure } from "../base/cache/index.ts";
@@ -86,6 +87,7 @@ export function applyViewDryRun(input: unknown, enabled: boolean): ViewAction {
     case 'issue.edit':
     case 'issue.remove':
     case 'issue.close':
+    case 'feedback.syncAll':
     case 'feedback.sync':
     case 'feedback.link':
     case 'source.set':
@@ -311,7 +313,7 @@ export const getViewFile = Effect.fn('view.getViewFile')(function*(root: string,
 
 // @concord-code
 // @concord-implements docs/feature/web-workbench/use-case/use-web-workbench.md#主流程
-async function executeWithRepo(repo: LocalRepository, action: Exclude<ViewAction, { action: 'init' | 'recover' | 'template.show' | 'feedback.sync' | 'feedback.check' | 'file.get' | 'page.render' }>, searchOwner?: KnowledgeSearchOwner, signal?: AbortSignal): Promise<unknown> {
+async function executeWithRepo(repo: LocalRepository, action: Exclude<ViewAction, { action: 'init' | 'recover' | 'template.show' | 'memory.show' | 'feedback.syncAll' | 'feedback.sync' | 'feedback.check' | 'file.get' | 'page.render' }>, searchOwner?: KnowledgeSearchOwner, signal?: AbortSignal): Promise<unknown> {
   const dryRun = 'dryRun' in action ? action.dryRun ?? false : false;
   switch (action.action) {
     case 'document.create': throw new ConcordError('InvalidInput', 'Creation must run in its Effect scope');
@@ -361,7 +363,7 @@ async function executeWithRepo(repo: LocalRepository, action: Exclude<ViewAction
 // @concord-implements docs/feature/portable-coordination/architecture.md#invariants
 function actionAccess(action: ViewAction['action']): 'read' | 'write' {
   switch (action) {
-    case 'memory.index': case 'memory.search': case 'issue.index': case 'issue.search': case 'issue.list': case 'feedback.list':
+    case 'memory.show': case 'memory.index': case 'memory.search': case 'issue.index': case 'issue.search': case 'issue.list': case 'feedback.list':
     case 'writing.index': case 'writing.show': case 'writing.check': case 'concepts.index': case 'concepts.show':
     case 'code.marker': case 'code.at': case 'test.marker': case 'cache.status':
     case 'check': case 'trace.check': case 'trace.show': case 'review': case 'doctor': case 'template.show': case 'file.get': case 'page.render':
@@ -391,6 +393,16 @@ export const executeViewAction = Effect.fn('view.executeAction')(function*(rootI
   }
   if (action.action === 'check') return yield* checkCurrentProject(root);
   if (action.action === 'recover') return yield* recoverLocalState(root);
+  if (action.action === 'feedback.syncAll') return yield* syncAllFeedback(root, { dryRun: action.dryRun, signal });
+  if (action.action === 'memory.show') return yield* withRepository(root, repo => readNmem(repo, { id: action.id }), { access: 'read' }, timing);
+  if (action.action === 'issue.link' && action.memory.startsWith('nmem:')) {
+    if (action.role === 'related' || action.role === 'spec') return yield* Effect.fail(new ConcordError('InvalidReferenceTarget', 'Only investigation and root-cause can reference nmem'));
+    const verified = yield* withRepository(root, repo => readNmem(repo, { id: action.memory }).pipe(
+      Effect.as({ target: action.memory, configDigest: repo.configSnapshot.digest }),
+    ), { access: 'read' }, timing);
+    return yield* withRepository(root, repo => snapshotSync(repo, timing, 'view.linkNmem', () =>
+      linkIssue(repo, action.id, action.memory, action.dryRun, action.role, verified)), { dryRun: action.dryRun }, timing);
+  }
   if (action.action === 'feedback.sync') return yield* syncFeedback(root, action.connection, { url: action.url, dryRun: action.dryRun, signal });
   if (action.action === 'feedback.check') return yield* checkFeedbackConnection(root, action.connection);
   const dryRun = 'dryRun' in action ? action.dryRun ?? false : false;
@@ -399,6 +411,7 @@ export const executeViewAction = Effect.fn('view.executeAction')(function*(rootI
   if (action.action === 'memory.search' || action.action === 'issue.search') {
     return yield* withRepository(root, repo => Effect.gen(function*() {
       const sources = yield* Sources;
+      if (action.action === 'memory.search' && repo.config.memory?.provider === 'nmem') return yield* readNmem(repo, { query: action.query });
       let pending: Promise<unknown> | undefined;
       const search = Effect.tryPromise({
         try: interrupted => pending = repo.snapshot(() => executeWithRepo(repo, action, searchOwner, signal === undefined ? interrupted : AbortSignal.any([signal, interrupted]))),

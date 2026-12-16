@@ -3,7 +3,7 @@
 import { Schema } from "effect";
 import { stringify } from './markdown-dependencies.ts';
 import { FeedbackSourceSchema } from "./feedback-schema.ts";
-import { ConcordError, IssueRelationSchema, Text, decode, type DocumentMeta } from "./shared.ts";
+import { ConcordError, IssueRelationSchema, NmemTarget, Text, decode, type DocumentMeta } from "./shared.ts";
 
 const NonEmpty = Text.check(Schema.isTrimmed());
 const Path = NonEmpty.check(Schema.isPattern(/^(?!\/)(?!.*\\)(?!.*(?:^|\/)\.{1,2}(?:\/|$))[^\r\n\0]+$/u));
@@ -11,7 +11,7 @@ const Spec = Path.check(Schema.isPattern(/^docs\/(?:feature|engineering)\/.+\.md
 const Memory = Path.check(Schema.isPattern(/^memory\/[^/#]+\.md$/u));
 const Issue = Path.check(Schema.isPattern(/^docs\/issues\/[^/#]+\.md$/u));
 const Relation = Schema.Union([
-  Schema.Struct({ role: Schema.Literals(['investigation', 'root-cause']), target: Memory }),
+  Schema.Struct({ role: Schema.Literals(['investigation', 'root-cause']), target: Schema.Union([Memory, NmemTarget]) }),
   Schema.Struct({ role: Schema.Literal('spec'), target: Spec }),
   Schema.Struct({ role: Schema.Literal('related'), target: Issue }),
 ]);
