@@ -1,4 +1,4 @@
-// 跨进程保证：隔离 nmem 的运行环境，校验实际参数并拒绝越界响应。
+// 跨进程保证：外部程序——nmem 子进程在隔离目录中接收系统连接配置与查询参数，Concord 拒绝越界响应。
 import assert from 'node:assert/strict';
 import { join, delimiter } from 'node:path';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
