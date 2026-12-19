@@ -2,7 +2,7 @@ import { executeQuery } from '../../src/app/index.ts';
 import { runApplication } from '../support/repository.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from '../support/temporary.ts';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -24,7 +24,7 @@ test('self-host application checks accept the checkout and reject a broken imple
     // The global writing policy may select prose outside docs (READMEs, skills, templates).
     const writingRoots = readWritingPolicy(readFileSync(join(root, 'docs/writing.md'), 'utf8')).roots ?? [];
     const sources = new Set(['docs', ...(project.testRoots ?? ['test']), ...(project.sourceRoots ?? []),
-      'memory', ...writingRoots]);
+      ...(existsSync(join(root, 'memory')) ? ['memory'] : []), ...writingRoots]);
     for (const source of sources) {
       mkdirSync(dirname(join(consumer, source)), { recursive: true });
       cpSync(join(root, source), join(consumer, source), { recursive: true });

@@ -21,7 +21,7 @@ Concord 用自己的流程开发和验收自己。
 ## 维护流程
 
 1. 修改 Spec 前读取当前页面；用 `bun run concord show <路径>` 查看它的关系、测试与实现。
-2. 直接编辑 `docs/` 与 `memory/` 下的文件，编辑后运行 `bun run concord check`。
+2. 直接编辑 `docs/` 下的文件，编辑后运行 `bun run concord check`；Memory 按 `concord.config.ts` 的 `nmem` 配置通过 Nowledge Mem 维护。
 3. 新增或调整真实测试时，在声明正上方维护标记；先为 Feature 或 Use Case 写好 Spec，再在已有真实测试中选择最接近的验收声明添加关系，不为了数字注册空测试。
 4. 运行类型检查和目标测试，再运行 Concord 的 doctor、check、trace 与 review。
 5. 交付前分别执行完整测试与静态检查。
