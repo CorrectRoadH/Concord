@@ -11,7 +11,6 @@ import { createDocument } from '../support/operations.ts';
 import { installedConcordCli } from '../support/support.ts';
 
 // @feature docs/feature/local-data-engine/README.md
-// @issue docs/issues/exit-hang-after-output.md
 test('C15 dry-run cold show returns the current source without creating a persistent cache', async () => {
   const root = (await createConsumer());
   const repo = (await LocalRepository.open(root));

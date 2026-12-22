@@ -10,7 +10,6 @@ import { fetchFresh, pollUntil, waitForWorkspaceProjection, writeProjectConfig }
 import { startViewServer } from '../support/view-server.ts';
 
 // @feature docs/feature/local-data-engine/architecture.md#进程与资源
-// @issue docs/issues/warm-reads-over-budget.md
 for (const boundary of ['scan', 'source digest'] as const) test(`file and action finish before a blocked workspace refresh ${boundary} is released`, { timeout: 40_000 }, async () => {
   const root = (await createConsumer());
   writeProjectConfig(root, { sourceRoots: ['src'] });

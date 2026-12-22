@@ -13,7 +13,6 @@ import { stopWorkspaceServer } from '../support/stop-workspace-server.ts';
 import { pollUntil } from '../support/support.ts';
 
 // @use-case docs/feature/local-data-engine/use-case/query-asynchronous-projections.md#historical
-// @issue docs/issues/warm-reads-over-budget.md
 test('historical reads finish while the requested diagnostic scan is blocked', { timeout: 60_000 }, async () => {
   const root = (await createConsumer()), repo = (await LocalRepository.open(root));
   try { (await createDocument(repo, 'feature', { id: 'sample', title: 'Sample' })); }

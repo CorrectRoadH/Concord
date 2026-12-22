@@ -8,7 +8,6 @@ import { Effect } from 'effect';
 import { command, installer, run, withInstaller } from '../support/install-script-fixture.ts';
 
 // @use-case docs/feature/cross-platform-release/use-case/install-with-script.md#run
-// @issue docs/issues/bun-archive-installer.md
 test('first install verifies the local archive and runs its root executable', { timeout: 55_000 }, () => withInstaller(f => {
   let result = f.install('0.8.0'); assert.notEqual(result.status, 0); assert.equal(existsSync(join(f.home, '.local')), false);
   for (const invalid of ['../escape', '0.9.1\n../../escape']) {

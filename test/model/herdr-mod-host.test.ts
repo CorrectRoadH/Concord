@@ -472,7 +472,6 @@ test('source mod obeys native host invalidation and retained-state boundaries', 
       } finally { await b.close(); }
     });
     // @use-case docs/feature/herdr-mod/use-case/follow-changes.md
-    // @issue docs/issues/herdr-visible-directory-mismatch.md
     await t.test('cached local and remote repository switches finish outside the native render phase', async () => {
       const b = await start();
       try {
