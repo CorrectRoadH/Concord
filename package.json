@@ -2,6 +2,7 @@
   "name": "concord-sdlc",
   "version": "dev",
   "description": "Contract, test evidence, and engineering memory for a repository's development lifecycle.",
+  "license": "MIT",
   "type": "module",
   "private": true,
   "packageManager": "bun@1.4.4",

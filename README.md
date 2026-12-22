@@ -182,3 +182,7 @@ Use `concord <command> --help` for flags, `--json` for machine-readable output, 
 | Explore all product Specs or contribute | [Documentation](docs/README.md) · [Engineering guide](docs/engineering/self-hosting/README.md) |
 
 The linked detailed specs and guides are primarily in Chinese. Both README files cover the same problems, tools, and quick-start workflow.
+
+## License
+
+[MIT](LICENSE). Bundled third-party components keep their own licenses; see [notices](docs/notices.md).

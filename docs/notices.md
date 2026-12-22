@@ -8,6 +8,10 @@ Concord 的源码来源包括 NiceEval 私有仓库的维护工具与工程 Spec
 
 Concord 是独立的本地项目，不包含 NiceEval 的产品数据、凭据、部署配置或正式 E2E 证据实现。当前文档与领域定义见[文档模型](document-model.md)和[术语](concepts.md)。
 
+## 许可证
+
+Concord 自身的代码与文档采用 [MIT](../LICENSE)，发布归档在 `app/LICENSE` 附带全文。随包第三方材料保留各自的许可证。
+
 ## 随包第三方材料
 
 Web 工作台的第三方库声明由构建生成在 `dist/web/.vite/license.md`。Fontsource 提供的 Noto Sans SC 字体采用 SIL Open Font License 1.1，完整声明随包放在 `dist/web/FONT-LICENSE.txt`。

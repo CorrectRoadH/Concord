@@ -182,3 +182,7 @@ concord --skill memory
 | 浏览全部产品 Spec 或参与开发 | [文档目录](docs/README.md) · [工程指南](docs/engineering/self-hosting/README.md) |
 
 链接中的详细指引与 Spec 以中文为主。中英文两份 README 覆盖对应的问题拆解、工具组合与入门流程。
+
+## 许可证
+
+[MIT](LICENSE)。随包第三方组件保留各自的许可证，见[来源与第三方声明](docs/notices.md)。

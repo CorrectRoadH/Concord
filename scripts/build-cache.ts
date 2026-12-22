@@ -70,7 +70,7 @@ export const buildDigest = Effect.fn('build.cache.digest')(function*(checkout: s
   const roots = new Set(['src', 'web', 'scripts', 'docs', 'templates', 'skills', 'patches']);
   const inputs = (yield* fs.readDirectory(checkout)).filter(name => roots.has(name)
     || name === '.bun-version' || name === 'runtime-deps.json' || name === 'native-release.json'
-    || /^(?:README(?:\..+)?\.md|package\.json|bun\.lock|tsconfig[^/]*\.json|vite[^/]*\.config\.ts)$/u.test(name));
+    || /^(?:LICENSE|README(?:\..+)?\.md|package\.json|bun\.lock|tsconfig[^/]*\.json|vite[^/]*\.config\.ts)$/u.test(name));
   const entries = yield* buildCacheTree(checkout, path => {
     const parts = path.split('/');
     return !inputs.includes(parts[0]!) || parts.includes('node_modules') || parts.includes('.git');
