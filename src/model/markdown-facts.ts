@@ -64,10 +64,15 @@ export function inspectTreeSteps(path: string, source: string, useCase: boolean,
       if (tags.length) return;
       const end = last.position.end.offset!;
       const raw = source.slice(last.position.start.offset, end);
-      const match = /([ \t]+)\{#([^{}\s]+)\}$/u.exec(raw);
+      const match = /([ \t]*)\{#([^{}\s]+)\}$/u.exec(raw);
       if (match === null) return;
       const parent = ancestors.at(-1), list = ancestors.at(-2);
       const rootList = useCase && parent?.type === 'listItem' && list?.type === 'list' && list.ordered && ancestors.at(-3)?.type === 'root' && parent.children[0] === node;
+      if (match[1] === '') {
+        // Only the position of a real step makes the missing space unambiguous.
+        if (rootList && DOCUMENT_NAME_PATTERN.test(match[2]!)) findings.push({ code: 'StepMarkerNeedsSpace', path, line: last.position.end.line, message: `Add a space before {#${match[2]!}} to declare this step` });
+        return;
+      }
       if (!rootList || !DOCUMENT_NAME_PATTERN.test(match[2]!)) {
         findings.push({ code: 'InvalidStepPosition', path, line: last.position.end.line, message: 'Step markers require a valid document name at the end of the first paragraph of a root ordered Use Case item' });
         return;

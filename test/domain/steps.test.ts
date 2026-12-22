@@ -44,6 +44,15 @@ async function consumer(run: (repo: LocalRepository, root: string) => void) {
 function write(root: string, file: string, source: string) { mkdirSync(resolve(root, file, ".."), { recursive: true }); writeFileSync(join(root, file), source); }
 
 // @use-case docs/feature/local-sdlc/use-case/link-tests-to-steps.md#declare-steps
+// @name step-marker-needs-space
+test('a step marker without its leading space is reported instead of silently ignored', () => {
+  const result = extractSteps(path, document('1. 运行检查。{#check}\n2. 完成。 {#done}\n'), parserRuntime);
+  assert.deepEqual(result.steps.map(step => step.id), ['done']);
+  assert.deepEqual(result.findings.map(finding => finding.code), ['StepMarkerNeedsSpace']);
+  for (const body of ['- 列表。{#item}\n', '段落。{#text}\n', '1. 行内 `代码{#code}`\n']) assert.deepEqual(extractSteps(path, document(body), parserRuntime).findings, []);
+});
+
+// @use-case docs/feature/local-sdlc/use-case/link-tests-to-steps.md#declare-steps
 // @name steps-ast-and-namespace
 test('steps C1 C3 C4 C10 C11 C12 use AST positions, exact Unicode IDs and one heading namespace', () => Effect.runPromise(Effect.sync(() => {
   const source = document('# Flow\n\n## 流程\n\n7. First 😀  {#拒绝令牌}\n8. Second\n   continuation {#second}\n\n## Acceptance\n\n1. Ordinary\n\n```md\n1. fake {#fence}\n```\n\n1. `example {#inline}`\n\n<div>\n1. fake {#html}\n</div>\n');
