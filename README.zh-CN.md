@@ -4,6 +4,8 @@
 
 [English](README.md) · 简体中文
 
+![清晰的意图被生成的代码淹没，随后每条意图重新连上代码和测试，断链亮起](docs/assets/promo/concord.zh.webp)
+
 Concord 是面向开发者和 coding agent 的本地 Spec 驱动开发（SDD）工具，提供 CLI 与 Web 工作台。它把可读的 Spec、术语表、项目品味和源码双向映射保存为 Git 中的普通文件，不需要云服务、账号或模型 API。
 
 用 coding agent 做软件时，真正卡住我们的是一系列具体问题。Concord 专注解决“意图可读、术语一致、代码与测试可追踪”，并与专精的验证、Lint、并行执行和评测工具组合使用。
