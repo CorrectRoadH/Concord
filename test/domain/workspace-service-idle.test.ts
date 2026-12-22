@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Deferred, Effect, Fiber } from 'effect';
+import { Deferred, Effect, Fiber, SubscriptionRef } from 'effect';
 import { TestClock } from 'effect/testing';
 import { makeWorkspaceService } from '../../src/entry/server/service.ts';
-import { ports, stateLayer } from '../support/workspace-service-fixture.ts';
+import { ports, projection, record, stateLayer } from '../support/workspace-service-fixture.ts';
 
 // @feature docs/feature/local-data-engine/README.md
 test('idle service time preserves its computation resources until explicit stop', async () => {
@@ -31,5 +31,50 @@ test('a foreground read finishes while a background scan remains blocked', () =>
   yield* TestClock.adjust(0);
   assert.ok(read.pollUnsafe(), 'foreground read must finish while the background scan remains blocked');
   assert.equal(yield* Fiber.join(read), 'foreground');
+  yield* service.stop;
+})).pipe(Effect.provide(stateLayer))));
+
+// @feature docs/feature/local-data-engine/architecture.md#退出
+test('background refresh does not postpone idle exit', () => Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+  const service = yield* makeWorkspaceService(ports());
+  yield* TestClock.adjust('9 minutes');
+  assert.equal((yield* SubscriptionRef.get(service.state.value)).state, 'running');
+  yield* TestClock.adjust('2 minutes');
+  assert.equal((yield* SubscriptionRef.get(service.state.value)).state, 'stopping');
+})).pipe(Effect.provide(stateLayer))));
+
+// @feature docs/feature/local-data-engine/architecture.md#刷新与推送
+test('compensation rescans only changed sources, client cache writes or an expired result', () => Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+  let scans = 0, revision = 0, sourceDigest = record.sourceDigest;
+  const service = yield* makeWorkspaceService(ports({
+    sourceDigest: Effect.sync(() => sourceDigest), cacheRevision: () => revision,
+    compute: () => Effect.sync(() => { scans++; return { ...record, sourceDigest }; }),
+    restore: () => Effect.sync(() => ({ ...projection, projection: { ...projection.projection, sourceDigest } })),
+  }));
+  yield* Effect.forkScoped(Effect.scoped(service.connect.pipe(Effect.andThen(Effect.never))));
+  yield* TestClock.adjust('5 minutes');
+  assert.equal(scans, 1, 'unchanged sources keep the startup result');
+  sourceDigest = 'changed-sources';
+  yield* TestClock.adjust('30 seconds');
+  assert.equal(scans, 2, 'a missed source change is found');
+  revision++;
+  yield* TestClock.adjust('30 seconds');
+  assert.equal(scans, 3, 'a client cache write is found');
+  yield* TestClock.adjust('9 minutes');
+  assert.equal(scans, 3);
+  yield* TestClock.adjust('90 seconds');
+  assert.equal(scans, 4, 'inputs outside the digest are observed within the limit');
+  yield* service.request;
+  yield* TestClock.adjust(0);
+  assert.equal(scans, 5, 'an explicit refresh always scans');
+  yield* service.stop;
+})).pipe(Effect.provide(stateLayer))));
+
+// @feature docs/feature/local-data-engine/architecture.md#刷新与推送
+test('compensation does not queue behind a scan longer than its interval', () => Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+  let scans = 0;
+  const service = yield* makeWorkspaceService(ports({ compute: () => Effect.sync(() => { scans++; }).pipe(Effect.andThen(Effect.sleep('100 seconds')), Effect.as(record)) }));
+  yield* TestClock.adjust('4 minutes');
+  assert.equal(scans, 1);
   yield* service.stop;
 })).pipe(Effect.provide(stateLayer))));

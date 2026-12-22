@@ -373,7 +373,9 @@ export const serveWorkspace = Effect.fn('serveWorkspace')(function*(input: strin
     const sources = yield* Sources;
     let watch: SourceWatch | undefined;
     const stateContext = yield* Layer.build(WorkspaceState.layer(runtime.token));
-    const acceptDerived = (rows: readonly CacheDerivationBatch[], background = false) => cache.mergeDerived(rows, background).pipe(Effect.catch(cause => {
+    let cacheRevision = 0;
+    const cacheWritten = Effect.sync(() => { cacheRevision++; });
+    const acceptDerived = (rows: readonly CacheDerivationBatch[], background = false) => cache.mergeDerived(rows, background).pipe(Effect.tap(() => background ? Effect.void : cacheWritten), Effect.catch(cause => {
       const error = workspaceServerFailure(cause);
       return Context.get(stateContext, WorkspaceState).transition('degraded', { code: error.code, message: error.message }).pipe(Effect.andThen(Effect.fail(error)));
     }));
@@ -397,6 +399,7 @@ export const serveWorkspace = Effect.fn('serveWorkspace')(function*(input: strin
         ? cleaning('operations').pipe(Effect.andThen(operations.close)) : operations.pause.pipe(Effect.andThen(operations.drain))), Effect.andThen(computation.close), Effect.andThen(backgroundComputation.close), Effect.andThen(cleaning('cache')), Effect.andThen(cache.close), Effect.ensuring(Effect.sync(() => searchOwner.invalidate())), Effect.andThen(cleaning('resources'))),
       clear: clearWorkspaceCache(root, () => runCache(cache.clear)).pipe(Effect.ensuring(Effect.sync(() => searchOwner.invalidate())), Effect.provideService(Workspace, workspace), Effect.provide(Publication.layer.pipe(Layer.provide(PublicationValidationLive))), Effect.provideService(RuntimeEnvironment, execution)),
       foregroundPending: admission.pending,
+      cacheRevision: () => cacheRevision,
       cachePermit,
       exists: Effect.sync(() => existsSync(root) && existsSync(privateDir)),
       reconcile: candidate => watch ? watch.reconcile(candidate.snapshot.project, candidate.snapshot.sources, candidate.statechartWatch) : Effect.succeed(false),
@@ -527,8 +530,8 @@ export const serveWorkspace = Effect.fn('serveWorkspace')(function*(input: strin
       'cache-status': request => result(request, service.maintain(cache.status).pipe(Effect.map(status => ({ ...status, owner: 'service', pid: process.pid, installation }))), true),
       'cache-rebuild': request => result(request, rebuildOwnedCache),
       'cache-snapshot': request => result(request, service.maintain(cacheSnapshot)),
-      'cache-derived': (request, options) => result(request, derivations.apply(options.client.id, request, batches => service.maintain(cache.mergeDerived(batches)))),
-      'feedback-merge': (request, options) => result(request, feedback.apply(options.client.id, request, cache.mergeFeedback)),
+      'cache-derived': (request, options) => result(request, derivations.apply(options.client.id, request, batches => service.maintain(cache.mergeDerived(batches).pipe(Effect.tap(() => cacheWritten))))),
+      'feedback-merge': (request, options) => result(request, feedback.apply(options.client.id, request, (connectionId, items) => cache.mergeFeedback(connectionId, items).pipe(Effect.tap(() => cacheWritten)))),
     });
     const serialization = yield* Layer.build(RpcSerialization.layerSchemaBinary({ maxFrameSize: FRAME_LIMIT }));
     const protocol = yield* makeAdmittedProtocol(socketServer, service.connect, id => { feedback.disconnect(id); derivations.disconnect(id); subscribers.delete(id); Effect.runFork(hosted.disconnect(id)); }, admission).pipe(Effect.provideContext(serialization));

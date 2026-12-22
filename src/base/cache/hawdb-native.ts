@@ -18,6 +18,7 @@ export { acquireHawdbClearGuard } from './hawdb-lock.ts';
 
 const defaultRuntime = makeRuntimeEnvironment(packageRoot, {});
 const cacheSchema = 'concord.cache/v3';
+const POINT_LOOKUP_KEYS = 32;
 const decodeEntries = Schema.decodeUnknownSync(Schema.Array(HawdbEntry), { onExcessProperty: 'error' });
 const decodeNamespace = Schema.decodeUnknownSync(HawdbNamespace);
 const utf8 = new TextDecoder('utf-8', { fatal: true });
@@ -58,12 +59,15 @@ export interface HawdbDatabase {
   close(): void;
   closeAsync(): Promise<void>;
 }
+interface RowSize { readonly bytes: number; readonly sequence: number }
 interface CacheRow extends HawdbEntry { readonly sequence: number; readonly namespace: HawdbNamespace }
 function safeInteger(value: unknown): number {
   const result = typeof value === 'bigint' ? Number(value) : value;
   if (typeof result !== 'number' || !Number.isSafeInteger(result)) throw new HawdbFailure('HawdbIncompatible', 'Invalid cache integer');
   return result;
 }
+const sizeOf = (rows: ReadonlyMap<string, RowSize>): number => { let bytes = 0; for (const row of rows.values()) bytes += row.bytes; return bytes; };
+const lastSequence = (rows: ReadonlyMap<string, RowSize>): number => { let last = 0; for (const row of rows.values()) last = Math.max(last, row.sequence); return last; };
 /** The official library and every database belong to this explicit owner. */
 export class NativeDatabase implements HawdbDatabase {
   private transaction: Transaction | undefined;
@@ -71,6 +75,8 @@ export class NativeDatabase implements HawdbDatabase {
   private closed = false;
   private poisoned = false;
   private churn = 0;
+  /** Row sizes in insertion order. Only this owner writes, so a committed ledger matches the database. */
+  private ledger: Map<HawdbNamespace, Map<string, RowSize>> | undefined;
   private database: OfficialDatabase;
   private readonly library: HawDBLibrary;
   readonly memory: boolean;
@@ -100,7 +106,9 @@ export class NativeDatabase implements HawdbDatabase {
   atomic<A>(run: () => A, check?: () => void): A {
     this.ready();
     if (this.readOnly) throw new HawdbFailure('HawdbIncompatible', 'A readonly database cannot start a write transaction');
-    if (this.transaction) return run();
+    if (this.transaction) {
+      try { return run(); } catch (cause) { this.ledger = undefined; throw cause; }
+    }
     let completed = false;
     try {
       return this.database.transaction(transaction => {
@@ -114,6 +122,7 @@ export class NativeDatabase implements HawdbDatabase {
         } finally { this.transaction = undefined; this.check = undefined; }
       });
     } catch (cause) {
+      this.ledger = undefined;
       if (!completed) throw cause;
       this.poisoned = true;
       throw new HawdbFailure('HawdbCommitUnknown', 'Commit outcome is unknown; discard observations and reopen before reconciliation', { cause });
@@ -159,7 +168,11 @@ export class NativeDatabase implements HawdbDatabase {
     this.quota(namespace);
     if (keys.length > 1000 || keys.some(key => typeof key !== 'string' || !key.length || Buffer.byteLength(key) > 8 * MIB)) throw new HawdbFailure('HawdbLimit', 'Invalid cache key batch');
     if (!keys.length) return [];
-    const rows = this.sql(`SELECT cache_key, payload FROM concord_cache_entries WHERE namespace = $1 AND cache_key IN (${keys.map((_, index) => `$${index + 2}`).join(',')})`, [namespace, ...keys]);
+    const unique = [...new Set(keys)];
+    // The pinned engine uses the primary key only for equality; IN hydrates every payload in the namespace.
+    const rows = unique.length <= POINT_LOOKUP_KEYS
+      ? unique.flatMap(key => this.sql('SELECT cache_key, payload FROM concord_cache_entries WHERE namespace = $1 AND cache_key = $2', [namespace, key]))
+      : this.sql(`SELECT cache_key, payload FROM concord_cache_entries WHERE namespace = $1 AND cache_key IN (${unique.map((_, index) => `$${index + 2}`).join(',')})`, [namespace, ...unique]);
     const found = new Map<string, string>();
     let bytes = 0;
     for (const row of rows) {
@@ -170,7 +183,10 @@ export class NativeDatabase implements HawdbDatabase {
     }
     return keys.flatMap(key => { const payload = found.get(key); return payload === undefined ? [] : [{ key, payload }]; });
   }
-  cacheBytes(): number { return this.namespaces().flatMap(namespace => this.rows(namespace)).reduce((total, row) => total + entryBytes(row.namespace, row), 0); }
+  private sizes(): Map<HawdbNamespace, Map<string, RowSize>> {
+    return this.ledger ??= new Map(this.namespaces().map(namespace => [namespace, new Map(this.rows(namespace).map(row => [row.key, { bytes: entryBytes(namespace, row), sequence: row.sequence }]))]));
+  }
+  cacheBytes(): number { return [...this.sizes().values()].reduce((total, rows) => total + sizeOf(rows), 0); }
   put(namespace: HawdbNamespace, input: readonly HawdbEntry[], limits?: HawdbLimits): void {
     const quota = this.quota(namespace), entries = decodeEntries(input);
     if (limits) Schema.decodeUnknownSync(HawdbLimits, { onExcessProperty: 'error' })(limits);
@@ -182,16 +198,16 @@ export class NativeDatabase implements HawdbDatabase {
     if (incoming.size > maxEntries || inputBytes > maxBytes) throw new HawdbFailure('HawdbLimit', 'Incoming batch exceeds namespace quota');
     if (!incoming.size) return;
     this.atomic(() => {
-      const all = this.namespaces().flatMap(name => this.rows(name));
-      let sequence = all.reduce((n, row) => Math.max(n, row.sequence), 0);
-      const remaining = all.filter(row => row.namespace === namespace && !incoming.has(row.key));
-      const deletes = new Set(incoming.keys());
-      let bytes = remaining.reduce((n, row) => n + entryBytes(namespace, row), inputBytes), count = remaining.length + additions.length;
-      for (const row of remaining) {
+      const sizes = this.sizes(), rows = sizes.get(namespace)!;
+      let sequence = [...sizes.values()].reduce((n, group) => Math.max(n, lastSequence(group)), 0);
+      const deletes = [...incoming.keys()].filter(key => rows.has(key));
+      for (const key of deletes) rows.delete(key);
+      let bytes = sizeOf(rows) + inputBytes, count = rows.size + additions.length;
+      for (const [key, row] of rows) {
         if (bytes <= maxBytes && count <= maxEntries) break;
-        deletes.add(row.key); bytes -= entryBytes(namespace, row); count--;
+        deletes.push(key); rows.delete(key); bytes -= row.bytes; count--;
       }
-      const otherBytes = all.filter(row => row.namespace !== namespace).reduce((n, row) => n + entryBytes(row.namespace, row), 0);
+      const otherBytes = [...sizes].reduce((n, [name, group]) => name === namespace ? n : n + sizeOf(group), 0);
       const searchBytes = this.memory ? 0 : this.searchLogicalBytes();
       if (otherBytes + bytes + searchBytes > (this.memory ? 36 : 96) * MIB) throw new HawdbFailure('HawdbLimit', 'Shared cache budget exceeded');
       for (const key of deletes) this.sql('DELETE FROM concord_cache_entries WHERE namespace = $1 AND cache_key = $2', [namespace, key]);
@@ -199,6 +215,7 @@ export class NativeDatabase implements HawdbDatabase {
       const values = additions.map(row => {
         sequence++;
         if (!Number.isSafeInteger(sequence)) throw new HawdbFailure('HawdbLimit', 'Cache sequence exhausted');
+        rows.set(row.key, { bytes: entryBytes(namespace, row), sequence });
         const start = parameters.length;
         parameters.push(namespace, row.key, new TextEncoder().encode(row.payload), sequence);
         return `($${start + 1}, $${start + 2}, $${start + 3}, $${start + 4})`;
@@ -213,23 +230,27 @@ export class NativeDatabase implements HawdbDatabase {
   }
   remove(namespace: HawdbNamespace, keys: readonly string[]): void {
     this.quota(namespace);
-    for (let start = 0; start < keys.length; start += 500) {
-      const batch = keys.slice(start, start + 500);
-      const parameters = batch.map((_, index) => `$${index + 2}`);
-      this.sql(`DELETE FROM concord_cache_entries WHERE namespace = $1 AND cache_key IN (${parameters.join(',')})`, [namespace, ...batch]);
-    }
+    this.atomic(() => {
+      for (let start = 0; start < keys.length; start += 500) {
+        const batch = keys.slice(start, start + 500);
+        const parameters = batch.map((_, index) => `$${index + 2}`);
+        this.sql(`DELETE FROM concord_cache_entries WHERE namespace = $1 AND cache_key IN (${parameters.join(',')})`, [namespace, ...batch]);
+        for (const key of batch) this.ledger?.get(namespace)?.delete(key);
+      }
+    });
   }
-  clearNamespace(namespace: HawdbNamespace): void { this.quota(namespace); this.atomic(() => { this.sql('DELETE FROM concord_cache_entries WHERE namespace = $1', [namespace]); }); }
+  clearNamespace(namespace: HawdbNamespace): void { this.quota(namespace); this.atomic(() => { this.sql('DELETE FROM concord_cache_entries WHERE namespace = $1', [namespace]); this.ledger?.get(namespace)?.clear(); }); }
   private rebuildMemory(): void {
     const rows = this.namespaces().map(namespace => ({ namespace, rows: this.rows(namespace) }));
     const old = this.database;
     this.churn = 0;
+    this.ledger = undefined;
     this.database = this.library.openInMemory();
     try {
       this.initialize();
       for (const group of rows) for (let start = 0; start < group.rows.length; start += 1000) this.put(group.namespace, group.rows.slice(start, start + 1000));
       old.close(); this.churn = 0;
-    } catch (cause) { this.database.close(); this.database = old; throw cause; }
+    } catch (cause) { this.database.close(); this.database = old; this.ledger = undefined; throw cause; }
   }
   close(): void {
     if (this.closed) return;

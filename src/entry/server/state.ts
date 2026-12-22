@@ -50,6 +50,8 @@ export class WorkspaceState extends Context.Service<WorkspaceState, {
 }
 export const serviceHeartbeat = Schedule.spaced('5 seconds');
 export const compensationRefresh = Schedule.spaced('30 seconds');
+/** Bounds staleness of inputs outside the source digest, such as adapter input roots. */
+export const COMPENSATION_SCAN_LIMIT_MS = 600_000;
 
 export { waitForServerHandshake } from './client.ts';
 

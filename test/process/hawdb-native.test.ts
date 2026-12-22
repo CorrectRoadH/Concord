@@ -161,6 +161,31 @@ if (childRole) {
       left.clearNamespace('document_parse'); assert.deepEqual(left.scan('document_parse'), []);
     } finally { left.close(); right.close(); }
   });
+  // @feature docs/feature/local-data-engine/architecture.md#资源预算
+  test('incremental accounting survives rollback, removal and reopen without losing eviction order', () => {
+    const f = fixture();
+    const limits = { maxEntries: 3, maxBytes: 1000 };
+    let bytes = 0;
+    try {
+      const db = openHawdb(f.path, { readOnly: false, create: true }, runtime);
+      try {
+        for (const key of ['a', 'b', 'c']) db.put('code_cache', [{ key, payload: key }], limits);
+        bytes = db.cacheBytes();
+        assert.throws(() => db.atomic(() => { db.put('code_cache', [{ key: 'd', payload: 'rolled back' }], limits); db.remove('code_cache', ['b']); throw new Error('rollback'); }), /rollback/u);
+        assert.equal(db.cacheBytes(), bytes);
+        db.remove('code_cache', ['b']);
+        db.put('code_cache', [{ key: 'd', payload: 'd' }], limits);
+        assert.deepEqual(db.scan('code_cache').map(row => row.key), ['a', 'c', 'd'], 'removal frees one entry');
+        db.put('code_cache', [{ key: 'a', payload: 'a' }], limits);
+      } finally { db.close(); }
+      const reopened = openHawdb(f.path, { readOnly: false, create: false }, runtime);
+      try {
+        reopened.put('code_cache', [{ key: 'e', payload: 'e' }], limits);
+        assert.deepEqual(reopened.scan('code_cache').map(row => row.key), ['d', 'a', 'e'], 'the oldest insertion is evicted');
+        assert.equal(reopened.cacheBytes(), bytes);
+      } finally { reopened.close(); }
+    } finally { f.cleanup(); }
+  });
   // @feature docs/feature/local-data-engine/architecture.md#句柄与打开模式
   test('existing-only readonly preserves source files and rejects writes without creating absent storage', () => {
     const f = fixture();

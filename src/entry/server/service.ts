@@ -3,7 +3,7 @@
 import { Clock, Deferred, Effect, Fiber, Queue, Schema, Schedule, Semaphore, Stream, SubscriptionRef } from 'effect';
 import { ConcordError, cacheClearFailure, failure, decodeWorkspaceProjectionCandidate, type WorkspaceProjection, type WorkspaceProjectionCandidate } from '../../model/index.ts';
 import type { WorkspaceProjectionContext } from '../../model/index.ts';
-import { WorkspaceState, compensationRefresh, serviceHeartbeat } from './state.ts';
+import { WorkspaceState, COMPENSATION_SCAN_LIMIT_MS, compensationRefresh, serviceHeartbeat } from './state.ts';
 import type { Computation } from './computation.ts';
 
 export interface RuntimePorts {
@@ -21,6 +21,8 @@ export interface RuntimePorts {
   readonly beforeClear?: Effect.Effect<void, unknown>;
   readonly clear: Effect.Effect<unknown, unknown>;
   readonly foregroundPending?: () => number;
+  /** Client cache writes are projection inputs that the source digest cannot observe. */
+  readonly cacheRevision?: () => number;
   readonly cachePermit?: Semaphore.Semaphore;
   readonly exists: Effect.Effect<boolean, unknown>;
   readonly reconcile?: (candidate: WorkspaceProjectionCandidate) => Effect.Effect<boolean, unknown>;
@@ -43,7 +45,7 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
   yield* Deferred.succeed(operationIdle, undefined);
   const operationsDrained = Effect.suspend(() => Deferred.await(operationIdle));
   let stopping = false, connections = 0, lastInvalidation = -Infinity, firstInvalidation = -Infinity;
-  let pending = false;
+  let pending = false, refreshing = false, scanRequired = false, scannedRevision = 0, lastScan = -Infinity;
   let identity: string | undefined;
   const synchronizeIdentity = (context: WorkspaceProjectionContext) => Effect.gen(function*() {
     if (identity === context.identity) return;
@@ -57,6 +59,13 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
   });
   const request = Effect.suspend(() => {
     if (stopping) return Effect.void;
+    pending = true;
+    scanRequired = true;
+    return Queue.offer(invalidations, undefined).pipe(Effect.asVoid);
+  });
+  /** Finds missed watch events; unlike a request, it may keep an unchanged result. */
+  const compensate = Effect.suspend(() => {
+    if (stopping || pending || refreshing) return Effect.void;
     pending = true;
     return Queue.offer(invalidations, undefined).pipe(Effect.asVoid);
   });
@@ -78,7 +87,7 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
     yield* state.attempt(attempt);
     yield* Effect.forkIn(Effect.sleep('1 second').pipe(Effect.andThen(request)), serviceScope);
   });
-  const refresh = Effect.gen(function*() {
+  const refresh = (required: boolean) => Effect.gen(function*() {
     const status = yield* SubscriptionRef.get(state.value);
     if (stopping || status.state === 'blocked') return;
     yield* ports.verify;
@@ -86,6 +95,10 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
     yield* synchronizeIdentity(context);
     yield* ports.ready(context);
     const sourceDigest = yield* ports.sourceDigest;
+    const accepted = yield* SubscriptionRef.get(state.value);
+    const started = yield* Clock.currentTimeMillis;
+    const revision = ports.cacheRevision?.() ?? 0;
+    if (!required && revision === scannedRevision && accepted.state === 'running' && !accepted.error && accepted.sourceDigest === sourceDigest && started - lastScan < COMPENSATION_SCAN_LIMIT_MS) return;
     const value = yield* ports.compute({ kind: 'scan' });
     const candidate = yield* Effect.try({ try: () => decodeWorkspaceProjectionCandidate(value), catch: failure });
     if (ports.reconcile && (yield* ports.reconcile(candidate))) yield* request;
@@ -99,6 +112,7 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
     yield* nativeOwnership.withPermit(ports.persist(context, candidate));
     yield* state.accept(yield* nativeOwnership.withPermit(ports.restore(context)));
     yield* state.transition('running');
+    lastScan = started; scannedRevision = revision;
   }).pipe(Effect.catch(cause => Effect.gen(function*() {
     const error = namedFailure(cause);
     if (stopping) return;
@@ -129,21 +143,22 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
     Effect.sync(() => { foreground++; }),
     () => Effect.sync(() => { foreground--; }),
   ).pipe(Effect.andThen(operation)));
-  const maintain = <A, E, R>(operation: Effect.Effect<A, E, R>, business = false) => maintenance.withPermit(Effect.gen(function*() {
+  const maintain = <A, E, R>(operation: Effect.Effect<A, E, R>, business = false, client = true) => maintenance.withPermit(Effect.gen(function*() {
     yield* ports.verify;
     const current = yield* SubscriptionRef.get(state.value);
     if (business && current.error) return yield* Effect.fail(new ConcordError(current.error.code, current.error.message));
     if (!(business ? ['running'] : ['running', 'degraded', 'blocked']).includes(current.state)) return yield* Effect.fail(new ConcordError('WorkspaceServerBusy', `Service is ${current.state}`));
-    yield* state.touch;
+    // Background refresh is not client activity and cannot postpone idle exit.
+    if (client) yield* state.touch;
     return yield* operation;
   }));
-  const operate = <A, E, R>(operation: Effect.Effect<A, E, R>, business = true) => Effect.scoped(maintain(Effect.acquireRelease(Effect.gen(function*() {
+  const operate = <A, E, R>(operation: Effect.Effect<A, E, R>, business = true, client = true) => Effect.scoped(maintain(Effect.acquireRelease(Effect.gen(function*() {
     if (operations === 0) operationIdle = yield* Deferred.make<void>();
     operations++;
   }), () => Effect.suspend(() => {
     operations--;
     return operations === 0 ? Deferred.succeed(operationIdle, undefined).pipe(Effect.asVoid) : Effect.void;
-  })), business).pipe(Effect.andThen(operation)));
+  })), business, client).pipe(Effect.andThen(operation)));
   const startup = Effect.gen(function*() {
     yield* ports.open;
     const context = yield* ports.context;
@@ -165,9 +180,12 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
     firstInvalidation = -Infinity;
     yield* Queue.clear(invalidations);
     pending = false;
-    yield* operate(refresh, false);
+    const required = scanRequired;
+    scanRequired = false;
+    refreshing = true;
+    yield* operate(refresh(required), false, false).pipe(Effect.ensuring(Effect.sync(() => { refreshing = false; })));
   })))));
-  yield* Effect.forkScoped(Effect.repeat(Effect.gen(function*() { if (!pending) yield* request; }), compensationRefresh).pipe(Effect.delay('30 seconds')));
+  yield* Effect.forkScoped(Effect.repeat(compensate, compensationRefresh).pipe(Effect.delay('30 seconds')));
   yield* Effect.forkScoped(Effect.repeat(maintenance.withPermit(Effect.gen(function*() {
     const current = yield* SubscriptionRef.get(state.value);
     if (current.state === 'running' && ports.health) {
@@ -183,7 +201,7 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
   })).pipe(Effect.ignore), Schedule.spaced('1 second')));
   yield* Effect.forkScoped(Effect.repeat(Effect.gen(function*() {
     const valid = yield* Effect.result(ports.verify);
-    if (valid._tag === 'Failure' || !(yield* ports.exists) || connections === 0 && (yield* state.expired)) yield* stop;
+    if (valid._tag === 'Failure' || !(yield* ports.exists) || connections === 0 && foreground === 0 && (yield* state.expired)) yield* stop;
   }).pipe(Effect.catch(() => stop)), serviceHeartbeat));
   const clear = maintenance.withPermit(Effect.gen(function*() {
     yield* ports.verify;
