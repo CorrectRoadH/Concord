@@ -4,7 +4,7 @@
 
 English · [简体中文](README.zh-CN.md)
 
-![A clear intent is buried under generated code, then every line is linked back to it and missing links light up](docs/assets/promo/concord.en.webp)
+![One requirement is lost in thousands of generated lines, then every requirement links to its code and tests and the untested one turns red](docs/assets/promo/concord.en.webp)
 
 Concord is a local spec-driven development (SDD) CLI and web workspace for developers and coding agents. It keeps readable Specs, terminology, project taste, and source-derived intent maps as plain Git files. No account, model API, or cloud service is required.
 

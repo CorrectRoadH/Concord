@@ -4,7 +4,7 @@
 
 [English](README.md) · 简体中文
 
-![清晰的意图被生成的代码淹没，随后每条意图重新连上代码和测试，断链亮起](docs/assets/promo/concord.zh.webp)
+![一句需求淹没在上万行生成代码里，随后每条需求连上代码和测试，漏测的那条变红](docs/assets/promo/concord.zh.webp)
 
 Concord 是面向开发者和 coding agent 的本地 Spec 驱动开发（SDD）工具，提供 CLI 与 Web 工作台。它把可读的 Spec、术语表、项目品味和源码双向映射保存为 Git 中的普通文件，不需要云服务、账号或模型 API。
 
