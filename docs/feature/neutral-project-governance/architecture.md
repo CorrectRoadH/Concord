@@ -12,11 +12,11 @@ Concord 只读写[当前格式](../../architecture.md#当前格式)，不提供�
 
 ## 关系编译
 
-关系编译只有一个实现，基于工作区服务的内存增量工作区图执行，完整性与 finding 的规则见 [local SDLC 架构](../local-sdlc/architecture.md#操作依赖)。
+关系编译只有一个实现，从当前来源计算，在工作区服务的[计算进程](../local-data-engine/architecture.md#computation-processes)中执行，完整性与 finding 的规则见 [local SDLC 架构](../local-sdlc/architecture.md#操作依赖)。
 
 ## 远端 Issue 写入
 
-- 远端写入在工作区服务单内核中协调：预览（`remote preview`）生成计划与摘要，执行（`remote apply`）核对计划摘要后发起请求，不再在 Git-private 目录下维护多阶段文件队列。
+- 远端写入由工作区服务协调：预览（`remote preview`）生成计划与摘要，执行（`remote apply`）核对计划摘要后发起请求，不再在 Git-private 目录下维护多阶段文件队列。
 - gh 调用沿用 Feedback gh 读取的可信可执行文件、环境裁剪与进程组回收（[接入 Spec](../feedback/architecture.md#接入与信任约束)）。写请求的 JSON 正文只经 stdin 传给 `gh api --input -`，不使用 `-f`、`-F`、`--field` 或 `--raw-field`，因为 `-F` 会把以 `@` 开头的值当作本地文件读取。
 - 写方法只在 execute 路径开放，路径限定为 `repos/<owner>/<repo>/issues...`。请求为 `POST issues`、`POST issues/<n>/labels`、`DELETE issues/<n>/labels/<name>`、`POST issues/<n>/comments` 与 `PATCH issues/<n>`。PATCH 时 body-set 只带 `body`，close 只带 `state: "closed"` 与可选 `state_reason`，reopen 只带 `state: "open"`。路径段经 `encodeURIComponent` 编码。
 

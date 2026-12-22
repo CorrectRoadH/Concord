@@ -3,7 +3,7 @@
 import { Clock, Deferred, Effect, Fiber, Queue, Schema, Schedule, Semaphore, Stream, SubscriptionRef } from 'effect';
 import { ConcordError, cacheClearFailure, failure, decodeWorkspaceProjectionCandidate, type WorkspaceProjection, type WorkspaceProjectionCandidate } from '../../model/index.ts';
 import type { WorkspaceProjectionContext } from '../../model/index.ts';
-import { WorkspaceState, COMPENSATION_SCAN_LIMIT_MS, compensationRefresh, serviceHeartbeat } from './state.ts';
+import { WorkspaceState, COMPENSATION_SCAN_LIMIT_MS, SCAN_PROCESS_IDLE_MS, compensationRefresh, serviceHeartbeat } from './state.ts';
 import type { Computation } from './computation.ts';
 
 export interface RuntimePorts {
@@ -16,6 +16,8 @@ export interface RuntimePorts {
   readonly skipStartupProjection?: boolean;
   readonly persist: (context: WorkspaceProjectionContext, candidate?: WorkspaceProjectionCandidate, error?: ConcordError, attempt?: WorkspaceProjection['projection']['lastAttempt']) => Effect.Effect<void, unknown>;
   readonly compute: (operation: Computation) => Effect.Effect<unknown, unknown>;
+  /** Releases the memory of a finished scan; the next background computation starts a new process. */
+  readonly retireScan?: Effect.Effect<void, unknown>;
   readonly open: Effect.Effect<void, unknown>;
   readonly close: Effect.Effect<void, unknown>;
   readonly beforeClear?: Effect.Effect<void, unknown>;
@@ -45,7 +47,7 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
   yield* Deferred.succeed(operationIdle, undefined);
   const operationsDrained = Effect.suspend(() => Deferred.await(operationIdle));
   let stopping = false, connections = 0, lastInvalidation = -Infinity, firstInvalidation = -Infinity;
-  let pending = false, refreshing = false, scanRequired = false, scannedRevision = 0, lastScan = -Infinity;
+  let pending = false, refreshing = false, scanRequired = false, scannedRevision = 0, lastScan = -Infinity, scanEnded: number | undefined;
   let identity: string | undefined;
   const synchronizeIdentity = (context: WorkspaceProjectionContext) => Effect.gen(function*() {
     if (identity === context.identity) return;
@@ -99,7 +101,7 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
     const started = yield* Clock.currentTimeMillis;
     const revision = ports.cacheRevision?.() ?? 0;
     if (!required && revision === scannedRevision && accepted.state === 'running' && !accepted.error && accepted.sourceDigest === sourceDigest && started - lastScan < COMPENSATION_SCAN_LIMIT_MS) return;
-    const value = yield* ports.compute({ kind: 'scan' });
+    const value = yield* ports.compute({ kind: 'scan' }).pipe(Effect.ensuring(Clock.currentTimeMillis.pipe(Effect.tap(now => Effect.sync(() => { scanEnded = now; })))));
     const candidate = yield* Effect.try({ try: () => decodeWorkspaceProjectionCandidate(value), catch: failure });
     if (ports.reconcile && (yield* ports.reconcile(candidate))) yield* request;
     yield* ports.verify;
@@ -203,6 +205,12 @@ export const makeWorkspaceService = Effect.fn('makeWorkspaceService')(function*(
     const valid = yield* Effect.result(ports.verify);
     if (valid._tag === 'Failure' || !(yield* ports.exists) || connections === 0 && foreground === 0 && (yield* state.expired)) yield* stop;
   }).pipe(Effect.catch(() => stop)), serviceHeartbeat));
+  // Digest checks must not extend the scan process: they run every thirty seconds.
+  yield* Effect.forkScoped(Effect.repeat(Effect.gen(function*() {
+    if (!ports.retireScan || refreshing || stopping || scanEnded === undefined || (yield* Clock.currentTimeMillis) - scanEnded < SCAN_PROCESS_IDLE_MS) return;
+    scanEnded = undefined;
+    yield* ports.retireScan;
+  }).pipe(Effect.catch(fail)), serviceHeartbeat));
   const clear = maintenance.withPermit(Effect.gen(function*() {
     yield* ports.verify;
     const before = yield* SubscriptionRef.get(state.value);

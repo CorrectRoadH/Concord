@@ -50,6 +50,8 @@ export class WorkspaceState extends Context.Service<WorkspaceState, {
 }
 export const serviceHeartbeat = Schedule.spaced('5 seconds');
 export const compensationRefresh = Schedule.spaced('30 seconds');
+/** A finished scan keeps its parse cache this long for follow-up edits before its process is retired. */
+export const SCAN_PROCESS_IDLE_MS = 60_000;
 /** Bounds staleness of inputs outside the source digest, such as adapter input roots. */
 export const COMPENSATION_SCAN_LIMIT_MS = 600_000;
 

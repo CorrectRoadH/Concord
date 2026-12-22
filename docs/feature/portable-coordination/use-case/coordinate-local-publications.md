@@ -23,7 +23,7 @@
      memory/coordination-notes.md — coordination-notes
    ```
 
-   读取访问工作区服务的当前工作区图，不进入[写互斥](../../../concepts.md#write-exclusion)，另一个写入正在提交时照常返回。返回的结果对应一个[发布修订号](../concepts.md#publication-revision)；历史诊断查询遵守[异步投影](../../local-data-engine/use-case/query-asynchronous-projections.md)。
+   读取访问当前来源，不进入[写互斥](../../../concepts.md#write-exclusion)，另一个写入正在提交时照常返回。返回的结果对应一个[发布修订号](../concepts.md#publication-revision)；历史诊断查询遵守[异步投影](../../local-data-engine/use-case/query-asynchronous-projections.md)。
 
 2. 提交写入时遇到另一个写入。 {#contention}
 

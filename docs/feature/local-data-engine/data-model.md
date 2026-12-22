@@ -75,9 +75,9 @@ CREATE FULLTEXT INDEX ON :MemorySearchDocument(searchText)
 
 ## 来源观察与生命周期 {#source-observations}
 
-文件身份、最近核验的摘要、目录集合与来源诊断复用服务的增量工作区图，不再持久化一份独立文件登记表。图中的记录把本次来源视图与 `generation` 关联；只有关联仍有效时才能复用数据库内容。没有已核验来源记录时，数据库里的 `digest` 不能自行证明文件当前性。
+文件身份、最近核验的摘要、目录集合与来源诊断来自本次来源观察，不持久化一份独立文件登记表。观察记录把本次来源视图与 `generation` 关联；只有关联仍有效时才能复用数据库内容。没有已核验来源记录时，数据库里的 `digest` 不能自行证明文件当前性。
 
-节点与代次由工作区服务在现有写入调度中经数据库 Worker 更新。解析线程没有数据库句柄，CLI、Web、LSP 与测试 runner 不取得持久写入权。显式内存模式使用同一结构；clear、句柄关闭、重建与取消遵守[资源生命周期](architecture.md#knowledge-search-lifecycle)。
+节点与代次由工作区服务在现有写入调度中经数据库 Worker 更新。计算进程没有持久数据库句柄，CLI、Web、LSP 与测试 runner 不取得持久写入权。显式内存模式使用同一结构；clear、句柄关闭、重建与取消遵守[资源生命周期](architecture.md#knowledge-search-lifecycle)。
 
 ## 容量与淘汰 {#capacity}
 

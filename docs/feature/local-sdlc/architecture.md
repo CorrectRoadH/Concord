@@ -47,13 +47,13 @@ selfhost 验收要求每条 Use Case 都存在真实实现和测试关联。源�
 1. 校验规范化相对路径、拒绝受管路径上的 symlink 组件，并核对目标文件的期望摘要（CAS）。
 2. 把全部计划变更写入绑定 root 与 privateDir 的单一 `journal.json`。
 3. 以同目录临时文件和原子 `rename` 逐个发布文件。
-4. 立即增量更新内存工作区图，删除 `journal.json`，并异步刷入持久缓存。
+4. 删除 `journal.json`，并请求刷新工作区投影与持久缓存。
 
 服务启动或运行恢复时自动处理未完成的 `journal.json`；若外部编辑器已修改目标文件，则保留磁盘当前文件并清理陈旧 `journal.json`，不锁死仓库。
 
 命令助手与 Web 保存都走这条管线。Web 保存以整文件摘要作为期望摘要；源码保存只替换配置范围内既有的 JS/TS 文件。
 
-人与 agent 的直接编辑不经过这条管线，由文件监听增量合入工作区图并由 `concord check` 检查（[操作依赖](#操作依赖)）。写入的可观察保证见[写入保护](use-case/recover-local-state.md#写入保护)。
+人与 agent 的直接编辑不经过这条管线，由文件监听触发工作区投影刷新，并由 `concord check` 检查（[操作依赖](#操作依赖)）。写入的可观察保证见[写入保护](use-case/recover-local-state.md#写入保护)。
 
 ## 步骤改写的发布
 
@@ -65,7 +65,7 @@ selfhost 验收要求每条 Use Case 都存在真实实现和测试关联。源�
 - `issue close` 删除 Issue 文件，并从回归测试源码中删除指向它的 `@issue` 行，其余字节保持不变。
 - `move` 完成文档移动，并同步改写受管 Markdown 链接、测试标记与代码声明中的目标路径；`unmanagedReferences` 只在规划时扫描并报告，不进入写集。
 
-规划基于当前增量工作区图完成，提交阶段复核全部被改文件的当前摘要与期望摘要一致后原子替换（[写入保护](use-case/recover-local-state.md#写入保护)）。
+规划基于当前来源完成，提交阶段复核全部被改文件的当前摘要与期望摘要一致后原子替换（[写入保护](use-case/recover-local-state.md#写入保护)）。
 
 ## 代码声明
 
@@ -110,7 +110,7 @@ JS/TS 代码声明的 `id` 与 `code:<id>` 边为 `code-` 加 `JSON.stringify(["
 - 对 Concord 受管路径（docs、memory、配置声明的源码与测试根、Concord 写入的配置与 skill 目录）检查 `lstat` 并拒绝 symlink 组件与非普通文件；Darwin 上核对目录条目的字节拼写，防止大小写与 Unicode 规范化碰撞。
 - 同一份目录列表的字节拼写与规范化碰撞集合只建立一次，逐项路径核验使用这些集合；重新枚举目录时重建集合，返回前的来源核验仍检查当前文件与目录身份。
 - 目录扫描在受管路径之外遇到 symlink（例如使用者自己链接的 `CLAUDE.md` 或 `.claude/skills/<名称>`）时，不跟随、不读取，也不使检查失败；Concord 写入的 skill 目录内出现 symlink 仍报 `UnsafePath`。
-- 文件读取按 `(mtime, size, inode)` 判断缓存命中；发生变化或写入提交前，读取最新字节并计算内容摘要，不再对每次读取执行从 `/` 到仓库根的逐级 `dev`/`ino` 巡检或 `/proc/self/fd` 反查。
+- 每次操作读取文件的最新字节并计算内容摘要，读取期间核对文件身份；不对每次读取执行从 `/` 到仓库根的逐级 `dev`/`ino` 巡检或 `/proc/self/fd` 反查。
 - 写入提交前若目标文件摘要与读取时的期望摘要不一致，报 `FileChangedSinceRead`。
 
 ## TypeScript 编译器
@@ -147,21 +147,21 @@ JS/TS 代码声明的 `id` 与 `code:<id>` 边为 `code-` 加 `JSON.stringify(["
 - 观察总带 `OpenWorldCalls`；空数组、`null` 或全部请求成功都不推导未调用。
 - 预算耗尽分别记 `DepthLimit`、`NodeLimit`、`RequestLimit`，非故障截断可发布已有正向观察。
 
-**输入身份**：项目、root、worktree 与 server/profile 构成一个分析单元，`inputs` 按当前增量工作区图的源码、测试与配置摘要计算。
+**输入身份**：项目、root、worktree 与 server/profile 构成一个分析单元，`inputs` 按当前源码、测试与配置摘要计算。
 
 **生命周期**：
 
 1. 外部进程在工作区服务的外部观察任务槽位与 Effect Scope 内运行，不需要因此关闭工作区服务的持久缓存句柄。
 2. 取消时先发协议取消，再平衡关闭文档、`shutdown`、`exit`；超时后 TERM 再 KILL，并核对进程组与输出管道终结。
-3. 清理成功后，若运行期间未发生源码写入失效，直接将观察更新到内存工作区图与持久缓存。
+3. 清理成功后，若运行期间未发生源码写入失效，将观察写入持久缓存。
 
 **信任**：server 是受信程序，进程组管理不是文件或网络沙箱。client 不发 `workspace/executeCommand`，对 `workspace/applyEdit` 回 `applied: false`，其它请求按方法白名单严格解码。配置响应只含显式公开项；凭据与原始环境不进入缓存或诊断。
 
 ## 编辑器计算
 
-`concord lsp` 为每个会话维护 URI 到文本、languageId、版本与打开标识的内存 overlay，并通过本机 RPC 将未保存的 overlay 与查询请求转发给工作区服务单内核计算（无服务模式在本进程内复用同一计算逻辑）。未打开的依赖直接复用工作区服务内存中已热的增量工作区图，不再为每次编辑器计算单独派生新的 Bun 进程组。
+`concord lsp` 为每个会话维护 URI 到文本、languageId、版本与打开标识的内存 overlay。每个计算任务由 LSP 进程经 `OwnedProcess` 派生一个编辑器计算进程，用标准输入传入 overlay 与请求；计算进程从磁盘读取未打开的依赖，返回结果后退出。编辑器计算不经过工作区服务。
 
-每次任务捕获会话标识、依赖的 URI 版本与当前工作区图状态，返回前若缓冲区版本已更新则直接丢弃过期结果。步骤、标记、引用解析与写作检查使用同一版本集合。
+每次任务捕获会话标识、依赖的 URI 版本与配置摘要，返回前若缓冲区版本已更新则直接丢弃过期结果。步骤、标记、引用解析与写作检查使用同一版本集合。
 
 单个计算任务超时或失败只取消该次任务并返回诊断，不会将整个会话永久锁死在 `EditorTaskFailed`，后续编辑照常触发新计算。编辑器计算任务只读，不修改磁盘文件。
 
@@ -265,7 +265,7 @@ Repository 负责安全读取、配置身份、依赖观察和发布，文档模
 
 关系 show 和 Web workspace 返回 complete 及全部相关完整性诊断。有效记录不能单独证明集合完整。requireValidTrace 同时检查 complete 和 findings。部分图不能授权依赖完整引用集合的 Issue 关闭、Roadmap 采用或关系迁移。
 
-局部解析读取工作区服务的当前工作区图，不进入写互斥。服务在应答请求前已完成 journal 恢复，读取不会遇到未完成的写入。
+局部解析读取当前来源，不进入写互斥。服务在应答请求前已完成 journal 恢复，读取不会遇到未完成的写入。
 
 读写 access 与 dryRun 的分离、写互斥和恢复结果见[可移植协调架构](../portable-coordination/architecture.md)。跨功能规则见[操作依赖与发布协调](../../architecture.md#操作依赖与发布协调)。
 

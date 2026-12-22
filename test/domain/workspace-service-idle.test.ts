@@ -78,3 +78,19 @@ test('compensation does not queue behind a scan longer than its interval', () =>
   assert.equal(scans, 1);
   yield* service.stop;
 })).pipe(Effect.provide(stateLayer))));
+
+// @feature docs/feature/local-data-engine/architecture.md#进程与资源
+test('the scan process is retired once after a minute without scans despite digest checks', () => Effect.runPromise(Effect.scoped(Effect.gen(function*() {
+  let retired = 0;
+  const service = yield* makeWorkspaceService(ports({ retireScan: Effect.sync(() => { retired++; }) }));
+  yield* Effect.forkScoped(Effect.scoped(service.connect.pipe(Effect.andThen(Effect.never))));
+  yield* TestClock.adjust('55 seconds');
+  yield* service.request;
+  yield* TestClock.adjust('55 seconds');
+  assert.equal(retired, 0, 'a new scan keeps the process warm');
+  yield* TestClock.adjust('10 seconds');
+  assert.equal(retired, 1);
+  yield* TestClock.adjust('3 minutes');
+  assert.equal(retired, 1, 'digest checks do not count as scans');
+  yield* service.stop;
+})).pipe(Effect.provide(stateLayer))));

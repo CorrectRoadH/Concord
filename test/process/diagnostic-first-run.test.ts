@@ -57,6 +57,19 @@ test('first diagnostic CLI reports the failed refresh instead of a pending reque
 });
 
 // @use-case docs/feature/local-data-engine/use-case/query-asynchronous-projections.md#first-run
+test('first diagnostic CLI returns once the scan finds no matching document', async t => {
+  const root = (await consumer());
+  try {
+    for (const attempt of ['first', 'repeated']) {
+      const result = await runCli({ argv: ['--root', root, '--json', 'trace', 'show', 'docs/feature/sample/missing.md'], cwd: root, env: process.env, signal: AbortSignal.any([t.signal, AbortSignal.timeout(30_000)]) });
+      assert.equal(result.exitCode, 1, `${attempt}: ${result.stdout}${result.stderr}`);
+      const value = Schema.decodeUnknownSync(Schema.fromJsonString(Pending), { onExcessProperty: 'ignore' })(result.stderr);
+      assert.equal(value.details.refresh.code, 'DocumentNotFound');
+    }
+  } finally { stopWorkspaceServer(root); rmSync(root, { recursive: true, force: true }); }
+});
+
+// @use-case docs/feature/local-data-engine/use-case/query-asynchronous-projections.md#first-run
 test('interrupting the first diagnostic CLI leaves its requested refresh alive', async t => {
   const root = (await consumer());
   const child = spawn(process.execPath, [sourceCli(), '--root', root, 'trace', 'gaps'], { stdio: ['ignore', 'pipe', 'pipe'] });

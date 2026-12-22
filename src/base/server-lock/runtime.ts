@@ -1,7 +1,7 @@
 // @concord-file
 // @concord-implements docs/feature/local-data-engine/architecture.md#启动与裁决
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Context, Effect, Layer, Schema } from 'effect';
@@ -50,9 +50,14 @@ const serviceProcessExited = Effect.fn('ServerRuntime.processExited')(function*(
   return yield* Effect.try({ try: () => {
     try {
       process.kill(pid, 0);
+      // Zombies have completed execution; only their parent can reap them.
+      if (process.platform === 'darwin') {
+        const listed = spawnSync('/bin/ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8', timeout: 5_000 });
+        if (listed.error) throw listed.error;
+        return listed.status === 1 && listed.stdout.trim() === '' || listed.stdout.trimStart().startsWith('Z');
+      }
       if (process.platform !== 'linux') return false;
       const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
-      // Zombies have completed execution; only their parent can reap them.
       return /^[ZX] /u.test(stat.slice(stat.lastIndexOf(')') + 2));
     } catch (cause) {
       if (['ESRCH', 'ENOENT'].includes((cause as NodeJS.ErrnoException).code ?? '')) return true;

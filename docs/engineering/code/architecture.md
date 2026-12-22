@@ -116,7 +116,7 @@ Concord 只以 CLI 交付，全部模块都是内部实现，不作为包导出�
 | Workspace | 定位项目目录、Git-private 目录与安装身份（启动时解析一次并缓存），读取操作开始时的配置 |
 | Sources | 路径规范化校验、基于 `(mtime, size, inode)` 的快速读取与内容摘要计算 |
 | Publication | 进程内写互斥、单一 `journal.json`、CAS 摘要核对、原子替换与自动恢复 |
-| Cache | 内存增量工作区图与 `cache.hawdb` 持久缓存的读写 |
+| Cache | 内存解析缓存与 `cache.hawdb` 持久缓存的读写 |
 | Git | 状态、diff、提交与 worktree 操作 |
 | OwnedProcess | 外部子进程（如测试收集器、LSP 外部服务）的启动、信号、进程组清理确认与输出预算 |
 
@@ -133,13 +133,13 @@ Concord 只以 CLI 交付，全部模块都是内部实现，不作为包导出�
 领域代码不持有仓库对象。一次操作的事实由两个服务提供：
 
 - `WorkspaceContext`：项目目录、Git-private 目录、配置、访问方式（只读或写入）与缓存模式。
-- `SourceSnapshot`：当前操作读取的来源视图，复用工作区服务内存中的增量工作区图与按 `(mtime, size, inode)` 校验的文件缓存。
+- `SourceSnapshot`：当前操作读取的来源视图，在读取期间核对文件身份与内容摘要，并复用按内容摘要保存的解析缓存。
 
 进程期保留的领域服务在方法调用时取得它们，不在 Layer 构建时捕获某次操作的配置或环境。基础与领域层统一提供 Effect 接口，不维护带 `Sync` 后缀的重复同步入口。
 
 ### 提交与恢复的视图 {#publication-views}
 
-- **提交**：领域算出变更计划与目标文件的期望摘要后交给 `Publication`。`Publication` 在进程内写互斥下核对目标文件当前摘要、调用 `PublicationValidation`、写入单一 `journal.json` 并以同目录临时文件原子 `rename` 替换，完成后立即增量更新内存工作区图并删除 `journal.json`。
+- **提交**：领域算出变更计划与目标文件的期望摘要后交给 `Publication`。`Publication` 在进程内写互斥下核对目标文件当前摘要、调用 `PublicationValidation`、写入单一 `journal.json` 并以同目录临时文件原子 `rename` 替换，完成后删除 `journal.json`，由服务刷新工作区投影。
 - **恢复**：工作区服务启动或显式运行 `concord recover` 时自动检查 `journal.json`。目标文件仍等于写入前摘要或计划摘要时自动回滚或补完；若外部编辑器已修改目标文件，则以磁盘当前文件为准清理陈旧 `journal.json` 并输出告警，不锁死仓库。
 - **dry-run** 走同样的路径、期望摘要与领域校验，不写 `journal.json`、不修改磁盘文件。
 
@@ -147,8 +147,8 @@ Concord 只以 CLI 交付，全部模块都是内部实现，不作为包导出�
 
 - 读方法只依赖 `Sources` 与 `Cache`；写方法在自己的依赖中显式要求 `Publication`，执行测试的方法显式要求 `OwnedProcess`。每个领域只有一个服务，读与写的差别体现在方法的依赖上，不体现在两套服务上。
 - `Publication` 是唯一的提交者。发布前检查需要领域校验（写作规则、概念目录、步骤重命名与 Issue 关闭的规划）时，经 `PublicationValidation` 端口取得。端口定义在 `base`，实现在 `app`，由入口的组合根提供。
-- `Cache` 由工作区服务单内核统一持有（`--server=command` 或无服务单次执行时由当前进程持有），不再拆分跨进程的 `CacheSnapshot` 与 `CacheDerivations` 分块搬运。
-- 纯解析与关系编译保持纯函数，CPU 密集的 Markdown 与 TypeScript AST 解析可在工作区服务的内部解析线程池中执行。
+- 持久 `Cache` 由工作区服务统一持有。计算进程与操作进程通过 `CacheSnapshot` 读取服务发来的缓存行，用 `CacheDerivations` 交回派生行。
+- 纯解析与关系编译保持纯函数，CPU 密集的 Markdown 与 TypeScript AST 解析在[计算进程](../../feature/local-data-engine/architecture.md#computation-processes)中执行。
 
 **OwnedProcess** 让外部子进程使用当前 RuntimeEnvironment 的环境，用 `effect/process` 的 ChildProcess 启动与发送信号，负责进程组清理确认、TERM 到 KILL 的上限与输出预算。
 
@@ -160,7 +160,7 @@ Queries 是应用操作端口，CLI 与 Concord mod 默认通过 RPC 调用工�
 
 ## 服务操作
 
-工作区服务的每个应用操作只定义一次：名称、输入、结果与错误 Schema、准入与取消，以及读写语义。所有操作均在工作区服务单内核进程内调度（重度解析交由内部线程池，外部测试命令交由 `OwnedProcess`），不再派发给独立的计算子进程、刷新子进程或预热操作子进程。RPC 与 HTTP 是薄适配层：
+工作区服务的每个应用操作只定义一次：名称、输入、结果与错误 Schema、准入与取消，以及读写语义。所有操作由工作区服务调度，在它持有的计算进程或操作进程中执行；这些进程与外部测试命令都由 `OwnedProcess` 管理。RPC 与 HTTP 是薄适配层：
 
 - RPC 负责二进制序列化与帧准入。
 - HTTP 负责 Host/Origin 校验、请求体上限、状态码、ETag 与安全头。SSE 是 `subscribe` 的 HTTP 编码，保留慢消费者合并与 `stopping` 事件。
@@ -169,14 +169,14 @@ Queries 是应用操作端口，CLI 与 Concord mod 默认通过 RPC 调用工�
 | 操作 | 执行位置 | 语义 | HTTP | RPC |
 | --- | --- | --- | --- | --- |
 | `hello`、`shutdown`、`http` 监听 | 服务内核 | 控制与 HTTP 监听引用计数 | — | 控制帧 |
-| `subscribe` | 服务内核 | 内存中的当前工作区图状态与之后的事件 | `GET /api/events`（SSE） | 是 |
-| `workspace` | 服务内核 | 当前增量工作区投影 | `GET /api/workspace` | 是 |
-| `refresh` | 服务内核 | 触发增量核对与刷新 | `POST /api/workspace` | 是 |
+| `subscribe` | 服务内核 | 内存中的当前工作区投影状态与之后的事件 | `GET /api/events`（SSE） | 是 |
+| `workspace` | 服务内核 | 当前工作区投影 | `GET /api/workspace` | 是 |
+| `refresh` | 服务内核 | 触发来源核对与刷新 | `POST /api/workspace` | 是 |
 | `read` | 服务内核 | 当前来源的定向读取；RPC 返回原始字节与信封，HTTP 返回 `ViewFile` | `GET /api/file` | 是 |
-| `query` | 服务内核 | CLI 与 LSP 的只读及增量 overlay 查询 | — | 是 |
+| `query` | 服务内核 | CLI 的只读查询 | — | 是 |
 | `git-status`、`git-diff` | 服务内核 | 当前 Git 状态与定向 diff | `GET /api/git`、`GET /api/git/diff` | 是 |
 | `p5-compile` | 服务内核 | 当前来源捕获与编译 | `POST /api/p5/compile` | — |
-| `action` | 服务内核 | 统一写入、恢复、反馈与缓存操作；写入后直接增量更新工作区图 | `POST /api/action` | 是 |
+| `action` | 服务内核 | 统一写入、恢复、反馈与缓存操作；写入后刷新工作区投影 | `POST /api/action` | 是 |
 | `test discover`、`code analyze` | 服务内核监督，经 `OwnedProcess` | 单槽外部观察 | 通过显式应用操作调用，不暴露测试执行 API | 是 |
 | `cache-clear`、`cache-status`、`cache-rebuild` | 服务内核 | 缓存状态、清理与重建 | 经 `action` | 是 |
 
@@ -186,8 +186,8 @@ Queries 是应用操作端口，CLI 与 Concord mod 默认通过 RPC 调用工�
 
 | 进程 | 角色与能力 |
 | --- | --- |
-| 工作区服务（单内核） | 持有唯一 `server/lock` 与持久 `cache.hawdb`，维护内存增量工作区图与内部解析线程池，执行全部查询、写入、恢复、LSP overlay 计算与外部观察监督，提供 RPC 与 HTTP 接口 |
-| CLI / `concord lsp` / Concord mod | 薄客户端：定位项目目录，经本机 socket 调用工作区服务并渲染输出；`--server=command` 或无服务模式在本进程内运行同一内核 Layer |
+| 工作区服务 | 持有唯一 `server/lock` 与持久 `cache.hawdb`，维护工作区投影与计算、操作进程，调度全部查询、写入、恢复与外部观察监督，提供 RPC 与 HTTP 接口 |
+| CLI / `concord lsp` / Concord mod | 薄客户端：定位项目目录，经本机 socket 调用工作区服务并渲染输出；`--server=command` 启动只属于本次命令的服务，`concord lsp` 为每个编辑器任务派生编辑器计算进程 |
 
 每个入口的 Layer 构建在测试中验证：缺少能力时编译或构建失败，不在运行时才发现。
 
@@ -198,7 +198,7 @@ Queries 是应用操作端口，CLI 与 Concord mod 默认通过 RPC 调用工�
 | 资源生命周期 | Scope、`Effect.acquireRelease`、`Layer.effect` | — |
 | 工作区服务协议 | `effect/rpc`（请求关联、具名错误、取消、结果流）经 `effect/socket` | 二进制序列化与传输准入，见[协议](../../feature/local-data-engine/architecture.md#协议) |
 | 当前状态与订阅 | SubscriptionRef | 每个订阅只保留最新状态；慢订阅的旧状态被替换，计入发送预算 |
-| 合并监听事件与增量刷新 | Stream 与 Schedule | 去抖合并文件变更事件，按变更路径增量更新工作区图 |
+| 合并监听事件与刷新 | Stream 与 Schedule | 去抖合并文件变更事件，再触发一次扫描 |
 | 读写与维护互斥 | Semaphore / Ref | 进程内串行化写入、缓存清理与单槽外部观察；跨进程只需唯一 `server/lock` |
 | 在途请求与取消 | FiberMap、FiberSet | 键为连接与请求身份；中断外部观察进程 时确认进程组回收 |
 | 启动就绪 | Deferred | — |

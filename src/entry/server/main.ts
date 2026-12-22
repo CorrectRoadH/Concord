@@ -276,7 +276,7 @@ export const makeComputationOwner = Effect.fn('makeComputationOwner')(function*(
     return active;
   });
   yield* Effect.addFinalizer(() => close.pipe(Effect.orDie));
-  return { close, open: mutex.withPermit(Effect.suspend(() => active ? Effect.void : start.pipe(Effect.asVoid))), run: (operation: Computation, snapshot: Parameters<typeof CacheSnapshot.layer>[0] = {}) => mutex.withPermit(Effect.gen(function*() {
+  return { close, retire: mutex.withPermit(close), open: mutex.withPermit(Effect.suspend(() => active ? Effect.void : start.pipe(Effect.asVoid))), run: (operation: Computation, snapshot: Parameters<typeof CacheSnapshot.layer>[0] = {}) => mutex.withPermit(Effect.gen(function*() {
     const worker = active ?? (yield* start);
     const acquired = channel('concord.workspace.computation');
     if (acquired.hasSubscribers) acquired.publish({ root, kind: operation.kind });
@@ -393,6 +393,7 @@ export const serveWorkspace = Effect.fn('serveWorkspace')(function*(input: strin
       skipStartupProjection: recoveredPublication,
       persist: (ctx, candidate, error, attempt) => owned(storeWorkspaceProjection(ctx, candidate, error, attempt), true).pipe(Effect.provideService(RuntimeEnvironment, execution)),
       compute: operation => (operation.kind === 'scan' ? cachePermit.withPermit(snapshot(true)) : cacheSnapshot).pipe(Effect.flatMap(snapshot => (operation.kind === 'scan' ? backgroundComputation : computation).run(operation, snapshot))),
+      retireScan: backgroundComputation.retire,
       open: Deferred.await(protocolReady).pipe(Effect.andThen(operations.resume), Effect.andThen(cache.open), Effect.andThen(computation.open), Effect.andThen(backgroundComputation.open)),
       beforeClear: operations.pause.pipe(Effect.andThen(operations.drain), Effect.andThen(computation.close), Effect.andThen(backgroundComputation.close)),
       close: SubscriptionRef.get(Context.get(stateContext, WorkspaceState).value).pipe(Effect.flatMap(value => value.state === 'stopping'

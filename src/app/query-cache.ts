@@ -41,7 +41,9 @@ export const QueryCacheEnvelope = Schema.Struct({
 export type QueryCacheEnvelope = typeof QueryCacheEnvelope.Type;
 // @concord-end
 export type QueryUpdate = { readonly kind: 'candidate'; readonly message: Extract<QueryScanMessage, { ok: true }> }
-  | { readonly kind: 'drift'; readonly scannedAt: number; readonly at: string; readonly changedPaths: readonly string[] }
+  | { readonly kind: 'drift'; readonly scannedAt: number; readonly at: string; readonly changedPaths: readonly string[];
+    /** Without a prior projection the selector never matched, so waiting for another scan cannot help. */
+    readonly absent?: typeof RefreshFailure.Type }
   | { readonly kind: 'failure'; readonly error: typeof RefreshFailure.Type };
 const decodeEnvelope = Schema.decodeUnknownSync(QueryCacheEnvelope, { onExcessProperty: 'error' });
 /** One atomic envelope owns the result, most recent structural attempt, and failure. */
@@ -52,7 +54,7 @@ export function replaceQueryEnvelope(key: string, prior: QueryCacheEnvelope | un
   if (update.kind === 'failure') return decodeEnvelope({ format: 'concord.query-cache/v3', key,
     ...(previous?.record ? { record: previous.record } : {}), ...(previous?.lastAttempt ? { lastAttempt: previous.lastAttempt } : {}), error: update.error });
   if (update.kind === 'drift') return decodeEnvelope({ format: 'concord.query-cache/v3', key,
-    ...(previous?.record ? { record: previous.record } : {}),
+    ...(previous?.record ? { record: previous.record } : update.absent ? { error: update.absent } : {}),
     lastAttempt: { scannedAt: update.scannedAt, at: update.at, complete: false, changedPaths: [...new Set(update.changedPaths.length ? update.changedPaths : ['.'])].sort() } });
   const message = update.message;
   const changedPaths = [...new Set([...message.drift.files, ...message.drift.directories, ...(message.drift.publicationChanged ? ['.'] : [])])].sort();

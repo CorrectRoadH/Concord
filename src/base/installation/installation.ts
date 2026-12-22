@@ -16,7 +16,7 @@ const distribution = join(packageRoot, 'dist');
 import { nativeArtifactRoot, verifiedHawdbLibrary } from "./native-artifact.ts";
 
 /** Resolve the loader at the installation, independently of a consumer's cwd. */
-export function workerEntryArgv(name: 'test-adapter-vitest' | 'query-refresh-worker' | 'query-scan-worker' | 'editor-worker' | 'view-scan-worker' | 'compute-worker' | 'workspace-server' | 'operation-worker' | 'web-build', runtimeOptions: readonly string[] = []): string[] {
+export function workerEntryArgv(name: 'test-adapter-vitest' | 'query-refresh-worker' | 'query-scan-worker' | 'editor-worker' | 'compute-worker' | 'workspace-server' | 'operation-worker' | 'web-build', runtimeOptions: readonly string[] = []): string[] {
   if (!sourceInstallation) {
     if (runtimeOptions.length > 0) throw new ConcordError('InvalidOption', 'Compiled workers do not accept interpreter options');
     if (name === 'web-build') throw new ConcordError('InvalidOption', 'Web building is available only in a source checkout');

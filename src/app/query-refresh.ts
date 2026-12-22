@@ -26,7 +26,9 @@ export function classifyQueryScan(result: OwnedProcessResult, scannedAt: number,
   if (!hasConfirmedOwnedGroupCleanup(result)) return failed('QueryRefreshCleanupUnconfirmed', 'Scan process group cleanup could not be confirmed');
   if (message.ok) return { kind: 'candidate', message };
   if (message.code === 'SourceChanged' || message.code === 'DocumentNotFound' || message.code === 'FileChangedSinceRead' && message.details === 'source-observation') {
-    return { kind: 'drift', scannedAt: message.scannedAt, at: new Date().toISOString(), changedPaths: ['.'] };
+    const at = new Date().toISOString();
+    return { kind: 'drift', scannedAt: message.scannedAt, at, changedPaths: ['.'],
+      ...(message.code === 'DocumentNotFound' ? { absent: { failedAt: at, scannedAt: message.scannedAt, code: message.code, message: message.message.slice(0, 4096) } } : {}) };
   }
   return { kind: 'failure', error: { failedAt: new Date().toISOString(), scannedAt: message.scannedAt, code: message.code, message: message.message.slice(0, 4096) } };
 }

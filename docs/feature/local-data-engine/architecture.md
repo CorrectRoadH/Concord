@@ -24,7 +24,7 @@ Worker 只接受固定操作：打开、缓存批量读取、扫描与写入、�
 - 反馈合并在 Worker 内调用同一 TypeScript 规则，在一个事务中读取、比较并写入。
 - `query_cache` 与 `workspace_projection` 的更新按[比较替换](data-model.md#compare-and-replace)执行：主线程从读到的前像计算候选值，Worker 在事务中比较精确前像后原子替换；冲突时重新计算，最多再试两次，不做无条件写入。
 
-持久库故障直接使请求失败，不切换内存库。显式内存模式的 HawDB 由数据库 Worker 持有，主线程不执行任何 HawDB 调用。解析线程不打开持久库，只持有本线程的内存实例；内存实例在所属线程或没有服务的当前命令进程中同步调用官方适配器，生命周期不跨线程或进程。`--dry-run` 与 cache-off 的状态只属于一次调用，不访问持久库，也不改变共享代次。
+持久库故障直接使请求失败，不切换内存库。显式内存模式的 HawDB 由数据库 Worker 持有，主线程不执行任何 HawDB 调用。计算进程不打开持久库，只持有本进程的内存实例；内存实例在所属进程中同步调用官方适配器，生命周期不跨进程。`--dry-run` 与 cache-off 的状态只属于一次调用，不访问持久库，也不改变共享代次。
 
 #### 请求、取消与排空 {#worker-requests}
 
@@ -66,7 +66,7 @@ clear 的验证、排空、删除与重开任一阶段失败，均保留原因�
 
 - 服务进程中的多个 Worker 同样遵守 Concord 准入锁。取不到准入锁或引擎锁时报告 `HawdbBusy`，不切换执行模式。
 - 根锁空闲或 `open` 成功都不证明数据库无人使用：惰性打开的外部句柄在实际访问前不持有分支锁。
-- 客户端、解析线程与测试子进程都不打开持久库。
+- 客户端、计算进程与测试子进程都不打开持久库。
 - `--dry-run` 与 cache-off 调用不打开持久库，只使用本次调用的内存实例。
 
 原生事务不跨请求逃逸。
@@ -120,7 +120,7 @@ Repository 的只读属性 `persistentCache: 'use' | 'off'` 独立于来源访�
 1. 服务进入 draining，在[写互斥](../../concepts.md#write-exclusion)下停止准入并[排空数据库 Worker](#worker-requests)，等待官方 close 完成。
 2. 非阻塞取得根 `owner.hawdb.lock`、`branches/metadata.hawdb.lock` 及已存在子目录中的全部引擎锁，包括实际分支、runtime、root-pins 与数据目录的锁。锁操作使用与固定上游 Unix `File::try_lock` 相同的 `flock(LOCK_EX | LOCK_NB)`；每取得一把都重新核验根、目录与文件身份，全部取得后再核对完整目录集合。
 3. 持有全部这些锁，只删除经完整安全预检的数据文件和其它空目录；锁 inode 及承载它们的目录保留。
-4. 释放引擎清理锁，通过官方 open 重开，再从内存工作区图批量写回解析缓存。Concord 准入锁仍保持。
+4. 释放引擎清理锁，通过官方 open 重开，再触发一次刷新重建投影与解析缓存。Concord 准入锁仍保持。
 
 锁缺失时，只允许在已经取得上级排他权且目录身份未变的既定位置创建，不推断任意文件为引擎锁。清理后只含锁的目录视为无缓存，残留锁不是有效数据。
 
@@ -138,29 +138,39 @@ Git 适配把项目目录定位到 worktree 顶层，通过 `git rev-parse --git
 
 | 实体 | 身份 | 拥有与生命周期 |
 | --- | --- | --- |
-| 工作区服务（单内核） | worktree 的 Git-private 目录 + 协议 + 随机实例 token | 持有唯一服务锁、数据库 Worker、内存增量工作区图、内部解析线程池、socket、HTTP 监听与订阅，执行全部查询、写入、恢复与投影更新 |
+| 工作区服务 | worktree 的 Git-private 目录 + 协议 + 随机实例 token | 持有唯一服务锁、数据库 Worker、已接受的工作区结果、socket、HTTP 监听与订阅，调度全部查询、写入、恢复与投影更新，并独占这些结果的发布 |
 | 数据库 Worker | 服务进程内的专用 Bun Worker，带实例标识 | 独占持久 HawDB 句柄，串行执行固定操作，见[数据库 Worker](#数据库-worker) |
-| 解析线程池 | 服务进程内的轻量工作线程 | 执行 CPU 密集的 Markdown 与 TypeScript AST 解析，只持有本线程的内存实例，不打开持久库或写源文件 |
+| 前台计算进程 | 服务子进程，由 `OwnedProcess` 持有 | 随服务运行，串行执行只读查询，不打开持久库或写源文件 |
+| 后台计算进程 | 服务子进程，由 `OwnedProcess` 持有 | 计算来源摘要与扫描工作区，不打开持久库或写源文件；空闲回收见[计算与操作进程](#computation-processes) |
+| 操作进程 | 服务子进程，由 `OwnedProcess` 持有 | 每个进程只执行一个写入操作后退出；服务预先启动下一个，减少写入等待 |
 | 服务锁 | `<privateDir>/server/lock`，主线程以 Bun FFI 调用系统 `flock` 取得的排他锁，单链接普通文件，按 device/inode 校验 | 服务存活期间一直持有，清理期间也不释放，最后释放；进程死亡时由操作系统释放 |
 | 运行记录 | `<privateDir>/server/current.json`：`{state, pid, startedAt, token, lock, installation, protocol, socket}`，严格解码 | 只由服务锁持有者在锁内原子写入与按 token 删除 |
 | socket | `<runtime>/concord-<uid>/<privateDir 的 sha256 前 32 位>.sock`，0600 | 只由服务锁持有者在锁内创建；删除前核对其 inode 与运行记录一致 |
 | HTTP 监听 | `(host, port)`，每次开启返回绑定实例 token 的监听引用 | 按引用与活跃连接计数，见 [Web 工作台架构](../web-workbench/architecture.md#服务托管) |
 
-- [写互斥](../../concepts.md#write-exclusion)、缓存清理与[外部观察任务槽位](../../architecture.md#observation-slot)在服务进程内通过内存信号量与读写互斥协调，不再派生独立的计算子进程、刷新计算子进程或预热操作子进程。
+- [写互斥](../../concepts.md#write-exclusion)、缓存清理与[外部观察任务槽位](../../architecture.md#observation-slot)在服务进程内通过内存信号量与读写互斥协调。
 - 单次计算请求的预算是 600 秒，超出时这次请求以 `ComputeRequestTimedOut` 失败，附已用时间与上限。
-- 后台增量刷新不阻塞前台只读查询；缓存清除等维护操作等待在途读写与刷新完成（[名字说出区别](../../taste.md#t-13)）。
+- 后台刷新不阻塞前台只读查询；缓存清除等维护操作等待在途读写与刷新完成（[名字说出区别](../../taste.md#t-13)）。
 - 服务锁、Concord 准入锁与引擎锁各自独立，见[锁](#锁)。
 - 运行记录的 `pid` 与 `startedAt` 只用于诊断，不参与裁决。
 
 `<runtime>` 依次取 `XDG_RUNTIME_DIR` 与 `os.tmpdir()`。目录必须属于当前 uid、权限 0700、不是符号链接，socket 路径不超过平台上限（Linux 107 字节），否则不创建服务并报告原因。
 
-持久命名空间与内存增量工作区图均由服务单内核统一读写。
+持久命名空间与内存中的工作区投影只由服务进程读写。
+
+### 计算与操作进程 {#computation-processes}
+
+解析与关系计算是同步的 CPU 工作。放在服务进程内会阻塞 socket，也无法在失去响应时单独终止，因此由子进程执行。前台与后台分开，使扫描期间的查询不必等待。
+
+- 服务把需要的持久缓存行作为快照发给计算进程，计算进程把派生行随结果交回，由服务写入持久库。快照未变时不重发。
+- 计算进程 60 秒没有响应也没有 CPU 进展时，请求以 `ComputeUnresponsive` 失败，并终止该进程；下一次计算启动新进程。
+- 后台计算进程在最近一次扫描结束 60 秒后退出，释放扫描占用的内存。连续编辑期间的扫描因此能复用解析缓存；补偿检查只计算摘要，不延长这段时间。退出后的下一次摘要或扫描启动新进程。
 
 ### 本地操作的缓存快照
 
-CLI 的读写与查询操作统一连接工作区服务执行；`--server=command` 或无服务单次模式在本进程内运行同一内核。
+CLI 的读写与查询操作统一连接工作区服务执行；`--server=command` 启动只属于本次命令的服务。
 
-可重建的配置、代码、测试观察与写作检查行在操作完成后直接更新内存工作区图并批量写入持久缓存，不再通过跨进程 `cache-snapshot` 与 `cache-derived` 分块会话搬运数据。
+可重建的配置、代码、测试观察与写作检查行在操作完成后交给服务批量写入持久缓存。在 CLI 进程中完成的操作先用 `cache-snapshot` 读取缓存行，再用有界的 `cache-derived` 会话提交派生行；连接在提交前断开时服务丢弃这次会话。
 
 持久缓存写入失败时不重跑来源操作：
 
@@ -186,7 +196,7 @@ CLI 查询、`concord view` 与 `concord server start` 自动启动或复用选�
 1. 启动者读取运行记录，核对 worktree、privateDir 与协议，连接 socket 并发送 `hello`；应答的实例 token 必须与记录一致。
 2. 没有可用服务时，启动者以 detached 方式启动 `concord server run --root <worktree>`。
 3. `server run` 尝试取得服务锁。只有 WouldBlock 表示已有服务，此时进程退出，启动者回到第 1 步等待胜者。权限、I/O、类型或身份失败以具名错误 `ServerLockUnavailable` 报告。
-4. 胜者在锁内删除残留 socket，绑定新 socket，写入 `state: opening` 的运行记录并开始应答 `hello`。然后打开持久库、读取最近一份已接受的结果并启动计算进程与刷新计算进程，最后把记录改为 `state: running`。打开失败时记录故障，拒绝业务计算；诊断与显式维护通路保留。
+4. 胜者在锁内删除残留 socket，绑定新 socket，写入 `state: opening` 的运行记录并开始应答 `hello`。然后打开持久库、读取最近一份已接受的结果并启动前台与后台计算进程，最后把记录改为 `state: running`。打开失败时记录故障，拒绝业务计算；诊断与显式维护通路保留。
 5. 启动者等待自己拉起或竞争中胜出的服务完成握手，最多 10 秒；连接已在运行的服务时握手最多 1 秒。`opening` 已可握手，项目查询等待服务就绪。
 
 运行记录无法解码或其文件身份失效时，客户端通过服务锁判断是否仍有持有者。只有实际取得并释放服务锁，才把该记录视为没有服务；新服务仍须重新取锁，并在锁内发布自己的记录。服务是否存在以服务锁与持锁进程存活状态为准，握手失败不能等同于服务不存在；记录处于 stopping 或锁被存活进程占用时，启动者等待退出或报告 CleanupFailed，不得拉起新实例引发争锁。锁被占用时保留记录并报告原错误，权限、I/O 或锁身份错误也不能作为无服务的依据。`server stop` 对这种已无持有者的残留记录成功返回，不启动服务。
@@ -236,7 +246,7 @@ clear、重开与 shutdown 串行执行。
 1. 停止受理新工作，向全部订阅者与 SSE 连接发送 `stopping` 事件，并关闭长期订阅。
 2. 在 3 秒内完成或明确失败在途请求。3 秒是请求与交接的等待上限，不授权跳过清理确认。
 3. 经 `OwnedProcessService` 收拢自有收集与语言分析子进程，确认进程组清理。子进程未在期限内响应时升级为强制终止。
-4. 关闭解析线程池与 HTTP，排空并关闭数据库 Worker。
+4. 关闭计算进程与 HTTP，排空并关闭数据库 Worker。
 5. 关闭 Unix 监听：停止接受连接，逐一销毁仍打开的已接受连接，确认监听句柄与这些连接都已关闭。两者确认关闭即视为监听已释放；运行时的关闭回调迟迟不到时不继续等待它，也不跳过上述确认。
 6. 按 token 删除记录与 socket，最后释放服务锁。
 
@@ -248,11 +258,11 @@ clear、重开与 shutdown 串行执行。
 
 ### 刷新与推送
 
-服务是该 worktree 唯一的工作区图与投影维护者，增量刷新在服务进程内执行。
+服务是该 worktree 唯一的投影维护者。扫描在后台计算进程中执行，由服务核对来源后接受结果。
 
 - 监听只产生变更信号，范围与合并沿用 [Web 工作台的来源监听](../web-workbench/architecture.md#来源监听)，另外监听 Git-private 目录的 `HEAD`。
 - `opening` 期间的变更信号保留在刷新队列中；刷新循环等待启动流程结束后再消费，不能因服务尚未就绪而退出。
-- 收到文件变更信号或内部写入完成后，服务按 `(mtime, size, inode)` 与内容摘要只重新解析变更的文件，增量更新内存工作区图，并异步写入 `workspace_projection` 作为服务重启后的冷启动快照。
+- 收到文件变更信号或内部写入完成后，服务请求一次扫描。扫描读取全部来源，内容未变的文件复用解析缓存；扫描前后来源摘要一致时才接受结果，并写入 `workspace_projection`，供服务重启后恢复。
 - 服务每 30 秒做一次补偿检查，找回监听漏掉的变更；已有刷新在排队或执行时不再追加。补偿检查先计算 `sourceDigest`，同时满足以下条件时保留当前结果，不重新扫描：摘要与当前结果相同、服务没有错误、上次扫描开始后没有客户端写入缓存、距上次成功扫描不到 10 分钟。10 分钟的上限用于更新摘要未覆盖的输入，例如测试 adapter 的 `inputRoots`。文件变更信号与显式刷新始终扫描。
 
 订阅、`GET /api/workspace` 与经服务的 `workspace projection` 从内存返回，不读持久库。
@@ -293,7 +303,7 @@ clear、重开与 shutdown 串行执行。
 | `hello`、`shutdown` | 见启动与裁决 |
 | `subscribe` | 完整状态，之后的事件 |
 | `workspace` | 内存中已接受的结果 |
-| `refresh` | 受理即应答，触发增量刷新 |
+| `refresh` | 受理即应答，触发刷新 |
 | `git-status`、`git-diff {path, area}` | 当前 Git 状态与定向 diff |
 | `read {path, ifUnchanged?}` | 与 Web `/api/file` 相同的定向严格读取的原始字节与信封，另附实际摘要 |
 | `query {name, input, environment, cache}` | 只读及编辑器 overlay 查询的结果或具名错误，见 CLI 查询 |
@@ -305,7 +315,7 @@ clear、重开与 shutdown 串行执行。
 
 ### CLI 查询
 
-CLI 查询与受管操作默认自动启动或复用协议与安装身份均匹配的工作区服务，在服务内核中基于增量工作区图与当前文件摘要执行。传输断开后可以重新连接并重试一次；领域错误原样输出，不重算。
+CLI 查询与受管操作默认自动启动或复用协议与安装身份均匹配的工作区服务，由服务交给[前台计算进程](#computation-processes)，基于当前来源执行。传输断开后可以重新连接并重试一次；领域错误原样输出，不重算。
 
 `--dry-run` 与 cache-off 调用在本进程执行同一应用查询，不启动或连接工作区服务，也不读取或写入持久缓存，保持[打开模式](#句柄与打开模式)的无持久状态约束。
 
@@ -484,7 +494,7 @@ Issue 查询另返回 `provider`。词项数量决定 `AND` 的个数，重复�
 
 ### 来源核对与增量更新 {#knowledge-search-refresh}
 
-工作区服务拥有搜索数据，句柄在数据库 Worker 中，解析线程只交付文档记录。已有文件监听和内部发布通知用于提前更新；它们是变化提示，不能单独证明“没有变化”。查询使用者不打开第二个持久库。
+工作区服务拥有搜索数据，句柄在数据库 Worker 中，来源适配器只交付文档记录。已有文件监听和内部发布通知用于提前更新；它们是变化提示，不能单独证明“没有变化”。查询使用者不打开第二个持久库。
 
 1. 每次尝试只发现目标种类的完整目录与文件集合，并记录路径、device、inode、size、mtimeNs、ctimeNs 和文件类型，整数保留完整精度。进入每个目录前记录其身份；目标根不存在时记录 absent 观察及其最近存在的祖先，保留路径安全所需的根和祖先锚点。目录新增、删除、移动、分支切换和 symlink 都须被核对，不能只观察上次命中的路径。
 2. 同一服务实例内，身份未变且已有成功解码记录的文件复用正文和摘要。变化文件按现有安全读取协议读取字节、计算摘要并严格解码；读取前后身份不同则按来源漂移处理。没有完整的已核验记录时，先完整建立目标集合。
@@ -529,9 +539,9 @@ dry-run 只允许建立并释放本次调用的临时内存状态，不更新共
 
 ## 诊断投影
 
-诊断投影服务[异步查询](use-case/query-asynchronous-projections.md)。trace show、trace gaps 与 review 默认从工作区服务的增量工作区图与 `query_cache` 投影读取，并触发服务内增量刷新；还没有投影时等待刷新发布后再读，刷新失败或超时才返回 `QueryPending`（[首次运行](use-case/query-asynchronous-projections.md#first-run)）。
+诊断投影服务[异步查询](use-case/query-asynchronous-projections.md)。trace show、trace gaps 与 review 默认读取 `query_cache` 投影，并触发后台刷新；还没有投影时等待刷新发布后再读，刷新失败或超时才返回 `QueryPending`（[首次运行](use-case/query-asynchronous-projections.md#first-run)）。
 
-check、trace check、Memory 与 Issue 检索、作者读取、写入、恢复与证据裁决直接核对当前增量工作区图；`--fresh` 与 `--dry-run` 走当前来源扫描。
+check、trace check、Memory 与 Issue 检索、作者读取、写入、恢复与证据裁决直接核对当前来源；`--fresh` 与 `--dry-run` 同样扫描当前来源。
 
 ### 刷新
 
@@ -552,7 +562,7 @@ check、trace check、Memory 与 Issue 检索、作者读取、写入、恢复�
 
 `complete = consistent && trace.complete`，`unknownRelations = !complete || unknown.length > 0`。
 
-以下异常由漂移引起、无法形成结构：测试文件在读取间消失的 `SourceChanged`、trace show 的 selector 文档消失的 `DocumentNotFound`，以及 details 为 `source-observation` 的 `FileChangedSinceRead`。
+以下异常由漂移引起、无法形成结构：测试文件在读取间消失的 `SourceChanged`、trace show 的 selector 文档消失的 `DocumentNotFound`，以及 details 为 `source-observation` 的 `FileChangedSinceRead`。还没有投影时，`DocumentNotFound` 说明 selector 不匹配任何文档，同时记为具名失败，等待首个投影的命令据此返回。
 
 ### 投影记录
 

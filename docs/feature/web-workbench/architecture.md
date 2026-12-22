@@ -16,11 +16,11 @@ React Router 管理人用导航，归档内带有 Vite 编译结果；从源码�
 
 参考模板树从现有 inventory 的路径派生，由共享 ContentSidebar 渲染；不新增存储索引。树形导航采用 [WAI 折叠导航模式](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/) 的嵌套列表、aria-expanded 按钮和 aria-current 链接。目录展开是展示状态，文件选择由 URL 拥有；筛选和当前文件定位不建立另一份导航来源。
 
-每次领域操作在工作区服务单内核中执行：读取直接访问当前增量工作区图，写入在服务的写互斥下核对期望摘要（CAS）、写单一 `journal.json` 并原子 `rename` 替换，不再派发给独立的操作子进程。收集与语言分析由服务的外部观察槽位管理，浏览器断开不取消观察；显式取消须确认自有进程组退出后才释放槽位。
+每次领域操作由工作区服务调度：读取由前台计算进程执行，写入由[操作进程](../local-data-engine/architecture.md#computation-processes)执行，在写互斥下核对期望摘要（CAS）、写单一 `journal.json` 并原子 `rename` 替换。收集与语言分析由服务的外部观察槽位管理，浏览器断开不取消观察；显式取消须确认自有进程组退出后才释放槽位。
 
 工作区导航读取[工作区投影](#工作区投影)，不在请求内全量扫描来源。
 
-工作区服务维护内存增量工作区图与有容量上限的 HawDB 缓存，文件按 `(mtime, size, inode)` 与内容摘要增量校验。单文件预览只读取目标和其 README 归属链，全局 inventory 异常由 workspace/check 诊断。Git 测试基线在 HawDB 内存 namespace 中按 worktree、不可变 HEAD 提交标识、测试根与解析器版本缓存，worktree 状态仍实时读取。
+工作区服务在内存中持有工作区投影，并维护有容量上限的 HawDB 缓存，解析结果按内容摘要复用。单文件预览只读取目标和其 README 归属链，全局 inventory 异常由 workspace/check 诊断。Git 测试基线在 HawDB 内存 namespace 中按 worktree、不可变 HEAD 提交标识、测试根与解析器版本缓存，worktree 状态仍实时读取。
 
 浏览器以 `GET /api/events`（SSE）接收工作区服务的状态事件（结果变化、刷新状态与任务变化）。事件只作信号，收到后读取工作区缓存，读取串行执行；SSE 断开期间改为每四秒读取工作区缓存和任务状态并重连。Git 每三十二秒读取，轮询不重叠；首次构建期间每两秒重试读取缓存。读取不触发扫描，不重置当前文件或草稿。写入后的读取排在已有读取之后。首次取得工作区后不立即重复读取。同一 Feature 内切换页面保留文件树节点、折叠和滚动状态，加载占位保持工具栏布局。
 
@@ -46,7 +46,7 @@ Host 接受合法的域名、IPv4 与 IPv6 authority。请求携带 Origin 时�
 
 ### 读取与发布
 
-工作区投影由工作区服务单内核基于内存增量工作区图直接派生：当收到文件变更事件或内部写入完成时，服务只对 `(mtime, size, inode)` 变化的文件重新解析并增量重算关系与诊断，随后原子替换内存中的当前结果并异步写入 `workspace_projection` 持久表。
+工作区投影由[后台计算进程](../local-data-engine/architecture.md#computation-processes)扫描得到：收到文件变更事件或内部写入完成时，它读取全部来源、复用内容未变文件的解析结果，并重算关系与诊断。服务核对来源后写入 `workspace_projection` 持久表，再替换内存中的当前结果。
 
 因为增量图在服务进程内按变更文件局部更新，不再因为全量扫描期间出现并发编辑而整批丢弃重扫。尚无首份结果时状态为 building，首次构建完成后立即推送给订阅者。`complete` 表示扫描完整，`unknownRelations = !complete`。`buildTrace` 异常仍能形成安全结构与具名 finding 时发布不完整的结果，无结构时不发布。
 
@@ -60,7 +60,7 @@ Host 接受合法的域名、IPv4 与 IPv6 authority。请求携带 Origin 时�
 
 ### 刷新所有权
 
-`ViewProjectionManager` 运行在工作区服务单内核中，拥有监听、增量刷新与关闭。服务启动、监听事件、服务端写入、恢复、`POST /api/workspace` 与每 30 秒的补偿定时器触发增量刷新，不依赖浏览器，也不派生独立的扫描子进程。刷新失败不改变已完成写入的结果。
+工作区服务拥有监听、投影刷新与关闭。服务启动、监听事件、服务端写入、恢复、`POST /api/workspace` 触发扫描，不依赖浏览器；每 30 秒的[补偿检查](../local-data-engine/architecture.md#刷新与推送)只在需要时扫描。刷新失败不改变已完成写入的结果。
 
 唯一服务锁保证每个 worktree 只有一个工作区服务与刷新者。多个浏览器与 `view` 进程共享同一个服务；服务重启后能读到持久库中已有的完整结果。
 
@@ -72,7 +72,7 @@ Host 接受合法的域名、IPv4 与 IPv6 authority。请求携带 Origin 时�
 | unavailable:corrupt | 显式清理缓存后重新构建 | 损坏码、重试，必要时提示 `concord cache clear` |
 | cleanup-failed | 重启服务，由服务锁回收 | 清理失败码与重启提示 |
 
-关闭依次停止定时器与监听、关闭解析线程池与持久句柄，之后不再发布。
+关闭依次停止定时器与监听、关闭计算进程与持久句柄，之后不再发布。
 
 ### 来源监听
 
