@@ -19,6 +19,8 @@ Concord 从三处读取事实：Markdown owner、TypeScript AST 可识别的代�
 
 Trace 与定向 Review 按 owner 汇总 Feature supporting page 与 Use Case 的测试关系，保留 exact path 与 anchor，不用目录前缀混入相邻 Feature。默认输出供人阅读，`--json` 输出结构化结果。
 
+Markdown 投影在遍历标题时保留[性质锚点](format.md#feature-性质锚点)及其可用别名，按同页所有标题消解冲突。缺口查询以有效测试关系的完整目标集合匹配这些名称，独立计算 owner 和页面计数。
+
 ## 入口与命令加载
 
 编译后的 CLI 对精确匹配的 `--help`、`-h`、`--version`、`-v` 使用内嵌输出，不加载命令或原生产物。

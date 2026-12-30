@@ -180,7 +180,7 @@ export { RangeSchema as lsp_symbols_RangeSchema } from './lsp-symbols.ts';
 export type { SymbolLocator } from './lsp-symbols.ts';
 export { SymbolLocatorSchema } from './lsp-symbols.ts';
 export { validRange } from './lsp-symbols.ts';
-export { headingAnchorsFromTree } from './markdown-facts.ts';
+export { headingAnchorsFromTree, headingFacts } from './markdown-facts.ts';
 export { inlineLinksFromTree } from './markdown-facts.ts';
 export { inspectTreeSteps } from './markdown-facts.ts';
 export { markdownAnchor as markdown_facts_markdownAnchor } from './markdown-facts.ts';

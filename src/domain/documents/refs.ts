@@ -5,7 +5,7 @@ import { posix } from "node:path";
 import { ConcordError, type DocumentKind, type DocumentRecord, type Finding, type Repository } from "../../model/index.ts";
 import { decodeDocumentSource } from "./document-codec.ts";
 import { markdown_facts_markdownAnchor as markdownAnchor } from "../../model/index.ts";
-import { extractSteps } from "./steps.ts";
+import { extractSteps, headingAnchors } from "./steps.ts";
 import type { RuntimeEnvironmentSnapshot } from '../../base/environment/index.ts';
 import { repositoryRuntime } from '../../base/workspace/index.ts';
 import { makeDocumentProjectionCache } from './document-projection.ts';
@@ -72,8 +72,12 @@ function resolveReferenceInScope(
   if (allowedKinds !== undefined && !allowedKinds.includes(owner.metadata.kind)) {
     throw new ConcordError('InvalidReferenceTarget', `${input} resolves to ${owner.metadata.kind}; expected ${allowedKinds.join(', ')}`);
   }
-  if (parsed.anchor !== undefined && (source === undefined || (!hasAnchor(source, parsed.anchor) && !(owner.metadata.kind === 'use-case' && owner.path === parsed.path && extractSteps(parsed.path, source, runtime, contentCache).steps.some(step => step.id === parsed.anchor))))) {
-    throw new ConcordError('AnchorNotFound', `Anchor ${parsed.anchor} does not exist in ${parsed.path}`);
+  if (parsed.anchor !== undefined) {
+    const anchor = parsed.anchor;
+    const found = source !== undefined && (owner.metadata.kind === 'feature' && owner.path === parsed.path
+      ? headingAnchors(source, parsed.path, runtime, contentCache).has(anchor)
+      : hasAnchor(source, anchor) || (owner.metadata.kind === 'use-case' && owner.path === parsed.path && extractSteps(parsed.path, source, runtime, contentCache).steps.some(step => step.id === anchor)));
+    if (!found) throw new ConcordError('AnchorNotFound', `Anchor ${anchor} does not exist in ${parsed.path}`);
   }
   return owner;
 }

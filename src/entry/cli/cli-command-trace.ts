@@ -9,7 +9,7 @@ import { withReadRepo, withQuery } from "./cli-repository.ts";
 
 const trace = Command.make('trace').pipe(Command.withDescription('Derive forward and reverse relationships from current owners.'),Command.withSubcommands([
   Command.make('show',{ref:Argument.String('reference')},args=>withReadRepo((repo,s)=>sync(async ()=>(await traceShow(repo,args.ref,cached(s.dryRun)))), ['trace', 'show', args.ref])),
-  Command.make('gaps',{},()=>withReadRepo((repo,s)=>sync(async ()=>(await traceGaps(repo,cached(s.dryRun)))), ['trace', 'gaps'])).pipe(Command.withDescription('List contracts and documented CLI pages missing explicit code or active test relationships; this is not coverage.')),
+  Command.make('gaps',{},()=>withReadRepo((repo,s)=>sync(async ()=>(await traceGaps(repo,cached(s.dryRun)))), ['trace', 'gaps'])).pipe(Command.withDescription('List missing code and active test relationships for contracts and CLI pages, and missing active tests for Feature properties.')),
   Command.make('check',{},()=>withQuery({ name: 'trace.check', input: {} })),
 ]));
 

@@ -8,7 +8,7 @@ import { packagePageKind } from '../model/index.ts';
 import { packagePagePaths, statechartOutputRoots } from '../domain/documents/index.ts';
 import { TASTE_PATH, showTaste } from "../domain/taste/index.ts";
 import type { referenceResolver } from "../domain/documents/index.ts";
-import { extractSteps } from "../domain/documents/index.ts";
+import { documentMarkdownProjection, extractSteps } from "../domain/documents/index.ts";
 import type { buildTrace } from "../domain/trace/index.ts";
 import { buildUnderSnapshot } from "../domain/trace/index.ts";
 import { requireValidTrace } from "../domain/trace/index.ts";
@@ -122,6 +122,7 @@ export async function traceGaps(repo: Repository, cache: 'use' | 'off' = 'use') 
 // @concord-code
 // @concord-implements docs/feature/local-sdlc/use-case/inspect-relationship-gaps.md#list-gaps
 export function traceGapsValue(repo: Repository, trace: Awaited<ReturnType<typeof buildTrace>>, references: ReturnType<typeof referenceResolver>) {
+    const tested = new Set<string>();
     const ownerCounts = new Map<string, { code: number; test: number }>();
     const pageCounts = new Map<string, { code: number; test: number }>();
     const increment = (counts: Map<string, { code: number; test: number }>, path: string, kind: RelationshipKind) => {
@@ -133,6 +134,7 @@ export function traceGapsValue(repo: Repository, trace: Awaited<ReturnType<typeo
       const kind = edge.relation === 'implements' ? 'code' : edge.relation === 'contract' ? 'test' : undefined;
       if (kind === undefined) continue;
       const owner = references.resolve(edge.to);
+      if (kind === 'test') tested.add(edge.to);
       increment(ownerCounts, owner.path, kind);
       if (owner.metadata.kind === 'use-case' && owner.metadata.feature !== owner.path) increment(ownerCounts, owner.metadata.feature, kind);
       increment(pageCounts, pathOf(edge.to), kind);
@@ -146,6 +148,13 @@ export function traceGapsValue(repo: Repository, trace: Awaited<ReturnType<typeo
       const counts = ownerCounts.get(document.path) ?? { code: 0, test: 0 };
       const missing = gap(counts);
       return missing.length === 0 ? [] : [{ path: document.path, title: document.metadata.title, missing, relationships: counts }];
+    });
+    const featureAnchors = trace.documents.filter(doc => doc.metadata.kind === 'feature').map(doc => doc.path).sort().flatMap(path => {
+      const projection = documentMarkdownProjection(path, repo.read(path)!, repositoryRuntime(repo));
+      return projection.featureAnchors.flatMap(({ id, aliases }) => {
+        const ref = `${path}#${id}`;
+        return tested.has(ref) || aliases.some(alias => tested.has(`${path}#${alias}`)) ? [] : [{ ref }];
+      });
     });
     const outputs = statechartOutputRoots(repo);
     const cliPages = trace.documents.flatMap(document => {
@@ -165,6 +174,7 @@ export function traceGapsValue(repo: Repository, trace: Awaited<ReturnType<typeo
       limitations: ['Only documented CLI pages are discoverable; undocumented commands require a product-owned inventory.', ...native.limitations],
       ...(native.unlinkedTests === undefined ? {} : { unlinkedTests: native.unlinkedTests }),
       contracts,
+      featureAnchors,
       cliPages,
       unmarkedLists: trace.documents.filter(doc => doc.metadata.kind === 'use-case').flatMap(doc => {
         const lists = extractSteps(doc.path, repo.read(doc.path)!, repositoryRuntime(repo)).lists.filter(list => list.marked < list.items);

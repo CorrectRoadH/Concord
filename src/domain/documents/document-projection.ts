@@ -9,11 +9,11 @@ import { ContentCache } from "../../base/cache/index.ts";
 import { decodeUncachedDocumentSource, ownerKind } from "../../model/index.ts";
 import { fromMarkdown } from "../../model/index.ts";
 import { MarkdownRoot } from "../../model/index.ts";
-import { headingAnchorsFromTree, inlineLinksFromTree, inspectTreeSteps } from "../../model/index.ts";
+import { headingFacts, inlineLinksFromTree, inspectTreeSteps } from "../../model/index.ts";
 import { ConcordError, decode, DocumentSchema } from "../../model/index.ts";
 
 /** Bump when Markdown/YAML parsers, schemas, masking, or path rules change. */
-export const DOCUMENT_PARSER_VERSION = 'concord-document-memory/v11:issue-spec-relations:mdast-2.0.3:yaml-2.9.0';
+export const DOCUMENT_PARSER_VERSION = 'concord-document-memory/v12:feature-anchors:mdast-2.0.3:yaml-2.9.0';
 const Record = Schema.Struct({ path: Schema.String, metadata: DocumentSchema, body: Schema.String, digest: Schema.String });
 const Marker = Schema.Struct({ line: Schema.Int, startColumn: Schema.Int, endColumn: Schema.Int });
 const Steps = Schema.Struct({
@@ -22,7 +22,9 @@ const Steps = Schema.Struct({
   markers: Schema.Array(Marker), findings: Schema.Array(Schema.Struct({ code: Schema.String, path: Schema.String, message: Schema.String, line: Schema.optional(Schema.Int) })),
 });
 const Metadata = { record: Schema.optional(Record), error: Schema.optional(Schema.Struct({ code: Schema.String, message: Schema.String })), tree: Schema.optional(Schema.String) };
-const Markdown = Schema.Struct({ anchors: Schema.Array(Schema.String), links: Schema.Array(Schema.Struct({ url: Schema.String, line: Schema.Int })), steps: Steps });
+const Markdown = Schema.Struct({
+  featureAnchors: Schema.Array(Schema.Struct({ id: Schema.String, aliases: Schema.Array(Schema.String) })),
+  anchors: Schema.Array(Schema.String), links: Schema.Array(Schema.Struct({ url: Schema.String, line: Schema.Int })), steps: Steps });
 const Projection = Schema.Struct({ ...Metadata, markdown: Schema.optional(Markdown) });
 type Projection = Schema.Schema.Type<typeof Projection>;
 export const makeDocumentProjectionCache = (runtime: RuntimeEnvironmentSnapshot) => new ContentCache('document_parse', DOCUMENT_PARSER_VERSION, Projection,
@@ -62,8 +64,11 @@ export function projectionTree(source: string, previous: Projection): Root {
   return fromMarkdown(markdownBody(source));
 }
 function withMarkdown(input: { readonly path: string; readonly source: string }, previous = parseMetadata(input), tree = currentTree(input, previous)): Projection {
-  const { items: _items, ...steps } = inspectTreeSteps(input.path, input.source, previous.record?.metadata.kind === 'use-case', tree);
-  return { ...previous, tree: serializeTree(tree), markdown: { anchors: [...headingAnchorsFromTree(input.source, tree)], links: inlineLinksFromTree(tree), steps } };
+  const kind = previous.record?.metadata.kind;
+  const { anchors, featureAnchors, findings } = headingFacts(input.source, tree, kind === 'feature' ? input.path : undefined);
+  const { items: _items, ...steps } = inspectTreeSteps(input.path, input.source, kind === 'use-case', tree, anchors);
+  steps.findings.push(...findings);
+  return { ...previous, tree: serializeTree(tree), markdown: { anchors: [...anchors], featureAnchors, links: inlineLinksFromTree(tree), steps } };
 }
 export function documentProjection(path: string, source: string, runtime: RuntimeEnvironmentSnapshot, contentCache?: DocumentProjectionCache) {
   return withProjectionCache(runtime, contentCache, cache => cache.get(path, source, () => parseMetadata({ path, source })));

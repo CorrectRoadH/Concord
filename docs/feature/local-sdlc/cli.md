@@ -303,6 +303,8 @@ codeDeclarations: 1
 
 `trace gaps [--fresh] [<路径或选择器>]` 列出缺少实现或测试关联的 Spec。省略参数时检查整个仓库；传入 Feature、Use Case 或 Engineering 的路径或短选择器时，只输出该目标范围内的 `contracts`、`cliPages` 与 `unmarkedLists`（Feature 包含自身、附页与所属 Use Case）。`trace check` 只做关系检查。`review` 生成审阅材料。这些命令都不运行测试。
 
+`trace gaps --json` 的 `featureAnchors` 按 Feature 路径、页内声明顺序列出缺少有效测试关联的[性质锚点](format.md#feature-性质锚点)。每项的 `ref` 为入口路径加 `#` 和显式 ID，没有缺口时返回空数组。关联计数见[检查关系缺口](use-case/inspect-relationship-gaps.md#结果)。
+
 ## Use Case 步骤
 
 `use-case` 的三个子命令只处理单个 Use Case 的步骤，不处理文件移动或 Feature 改名。完整路径与输出示例见[把测试关联到 Use Case 步骤](use-case/link-tests-to-steps.md)，步骤的写法见[步骤语法](format.md#步骤语法)。

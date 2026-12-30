@@ -1,4 +1,5 @@
 // @concord-file
+// @concord-implements docs/feature/local-sdlc/format.md#feature-性质锚点
 // @concord-implements docs/feature/local-sdlc/use-case/link-tests-to-steps.md#主流程
 import type { Nodes, ListItem, Paragraph, Root } from "mdast";
 import { DOCUMENT_NAME_PATTERN } from "./document-name.ts";
@@ -18,21 +19,45 @@ export function markdownAnchor(line: string): string | undefined {
 }
 
 export function headingAnchorsFromTree(source: string, tree: Root): ReadonlySet<string> {
+  return headingFacts(source, tree).anchors;
+}
+
+export function headingFacts(source: string, tree: Root, featurePath?: string) {
   const anchors = new Set<string>();
-  const add = (value: string) => { anchors.add(value); anchors.add(value.replace(/-+/gu, '-').replace(/^-+|-+$/gu, '')); };
-  const visit = (node: Nodes): void => {
-    if (node.type === 'heading') {
-      const raw = source.slice(node.position!.start.offset, node.position!.end.offset);
-      const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/u.exec(raw)?.[1];
-      if (heading === undefined) return;
-      const explicit = /\s+\{#([^{}\s]+)\}\s*$/u.exec(heading)?.[1];
-      if (explicit !== undefined && DOCUMENT_NAME_PATTERN.test(explicit)) add(explicit);
-      const slug = markdownAnchor(`## ${heading.replace(/\s+\{#[^{}\s]+\}\s*$/u, '')}`);
-      if (slug !== undefined) add(slug);
-    } else if ('children' in node) node.children.forEach(visit);
+  const ids = new Map<string, number>();
+  const aliasCounts = new Map<string, number>();
+  const properties: { id: string; line: number; aliases: string[] }[] = [];
+  const findings: Finding[] = [];
+  let inProperties = false;
+  const visit = (node: Nodes, rootChild: boolean): void => {
+    if (node.type !== 'heading') {
+      if ('children' in node) node.children.forEach(child => visit(child, false));
+      return;
+    }
+    const raw = source.slice(node.position!.start.offset, node.position!.end.offset);
+    const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/u.exec(raw)?.[1];
+    const title = heading?.replace(/\s+\{#[^{}\s]+\}\s*$/u, '');
+    if (rootChild && node.depth <= 2) inProperties = node.depth === 2 && (title === '性质' || title === 'Properties');
+    if (title === undefined) return;
+    const slug = markdownAnchor(`## ${title}`);
+    const aliases = slug === undefined ? [] : [...new Set([slug, slug.replace(/-+/gu, '-').replace(/^-+|-+$/gu, '')])];
+    for (const alias of aliases) {
+      anchors.add(alias);
+      if (featurePath !== undefined) aliasCounts.set(alias, (aliasCounts.get(alias) ?? 0) + 1);
+    }
+    const id = /\s+\{#([^{}\s]+)\}\s*$/u.exec(heading!)?.[1];
+    if (id === undefined || !DOCUMENT_NAME_PATTERN.test(id)) return;
+    anchors.add(id);
+    if (featurePath === undefined) return;
+    ids.set(id, (ids.get(id) ?? 0) + 1);
+    if (rootChild && inProperties && node.depth === 3) properties.push({ id, line: node.position!.start.line, aliases });
   };
-  visit(tree);
-  return anchors;
+  tree.children.forEach(child => visit(child, true));
+  const featureAnchors = properties.map(({ id, line, aliases }) => {
+    if (ids.get(id)! > 1) findings.push({ code: 'DuplicateAnchor', path: featurePath!, line, message: `Feature property ID ${id} is not unique` });
+    return { id, aliases: aliases.filter(alias => !ids.has(alias) && aliasCounts.get(alias) === 1) };
+  });
+  return { anchors, featureAnchors, findings };
 }
 
 export function inlineLinksFromTree(tree: Root): { readonly url: string; readonly line: number }[] {
@@ -46,9 +71,9 @@ export function inlineLinksFromTree(tree: Root): { readonly url: string; readonl
 }
 export interface StepItem { readonly item: ListItem; readonly paragraph: Paragraph; readonly listOrdinal: number; readonly marker?: { readonly id: string; readonly start: number; readonly end: number; readonly range: StepMarkerRange } }
 
-export function inspectTreeSteps(path: string, source: string, useCase: boolean, tree: Root) {
+export function inspectTreeSteps(path: string, source: string, useCase: boolean, tree: Root, headings = headingAnchorsFromTree(source, tree)) {
   const steps: UseCaseStep[] = [], lists: RootOrderedList[] = [], markers: StepMarkerRange[] = [], findings: Finding[] = [], items: StepItem[] = [];
-  const occupied = new Set(headingAnchorsFromTree(source, tree));
+  const occupied = new Set(headings);
   const visit = (node: Nodes, ancestors: readonly Nodes[]): void => {
     if (node.type === 'paragraph') {
       const last = node.children.at(-1);
